@@ -1,27 +1,138 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useRoomSocket } from "@/lib/socket-client";
 
-// Placeholder until real auth is wired in — see README.
+function LiveTime() {
+  const [time, setTime] = useState("");
+
+  useEffect(() => {
+    function tick() {
+      const now = new Date();
+      setTime(
+        now.toLocaleTimeString("en-US", {
+          hour12: false,
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        })
+      );
+    }
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  return <span className="live-time">{time}</span>;
+}
+
 const DEMO_NAME = "You";
+
+type ContextMenu = {
+  x: number;
+  y: number;
+  participantId: string;
+};
+
+function ParticipantRow({
+  p,
+  isMe,
+  isHost,
+  onContextMenu,
+}: {
+  p: { socketId: string; name: string; mic: boolean; isHost: boolean };
+  isMe: boolean;
+  isHost: boolean;
+  onContextMenu: (e: React.MouseEvent, id: string) => void;
+}) {
+  return (
+    <div
+      onContextMenu={(e) => onContextMenu(e, p.socketId)}
+      style={{
+        fontSize: 13,
+        padding: "6px 8px",
+        borderRadius: 4,
+        color: "var(--text-main)",
+        cursor: "context-menu",
+        display: "flex",
+        alignItems: "center",
+        gap: 6,
+        background: isMe ? "rgba(86,156,214,0.12)" : "transparent",
+      }}
+    >
+      {p.isHost && <span style={{ color: "var(--green-live)", fontSize: 11 }}>👑</span>}
+      <span style={{ flex: 1 }}>{p.name}{isMe ? " (you)" : ""}</span>
+      {!p.mic && <span style={{ color: "var(--red-leave)", fontSize: 11 }}>muted</span>}
+    </div>
+  );
+}
 
 export default function SessionPage({ params }: { params: { roomId: string } }) {
   const { roomId } = params;
-  const { participants, messages, clipboardFeed, sendMessage, shareClipboard } = useRoomSocket(
-    roomId,
-    DEMO_NAME
-  );
+  const router = useRouter();
+
+  const [isHost, setIsHost] = useState(false);
+  const [name, setName] = useState("");
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const storedHost = sessionStorage.getItem("pairspace_host");
+    setIsHost(storedHost === roomId);
+    sessionStorage.removeItem("pairspace_host");
+    setName(DEMO_NAME);
+    setReady(true);
+  }, [roomId]);
+
+  const {
+    participants,
+    messages,
+    clipboardFeed,
+    hostId,
+    kicked,
+    sendMessage,
+    shareClipboard,
+    kickParticipant,
+    transferHost,
+  } = useRoomSocket(roomId, name, isHost);
+
+  const myEntry = participants.find((p) => p.name === name);
+  const myId = myEntry?.socketId;
+  const amHost = hostId === myId;
 
   const [chatInput, setChatInput] = useState("");
   const [clipInput, setClipInput] = useState("");
   const [copied, setCopied] = useState(false);
+  const [ctxMenu, setCtxMenu] = useState<ContextMenu | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setCtxMenu(null);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
+
+  useEffect(() => {
+    if (kicked) router.push("/");
+  }, [kicked, router]);
 
   function copyInviteLink() {
     navigator.clipboard.writeText(window.location.href);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
+
+  function handleContextMenu(e: React.MouseEvent, id: string) {
+    e.preventDefault();
+    if (!amHost || id === hostId) return;
+    setCtxMenu({ x: e.clientX, y: e.clientY, participantId: id });
+  }
+
+  if (!ready) return null;
 
   return (
     <main className="ide-shell" style={{ maxWidth: 1000 }}>
@@ -31,6 +142,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
             PairSpace — session #{roomId}
           </span>
           <button
+            className="btn"
             onClick={copyInviteLink}
             style={{
               background: "var(--blue-btn)",
@@ -45,30 +157,99 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
             {copied ? "Copied!" : "Copy Invite Link"}
           </button>
         </div>
-        <span style={{ fontSize: 12, color: "var(--green-live)" }}>
-          {participants.length} online
-        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <LiveTime />
+          <span style={{ fontSize: 12, color: "var(--green-live)" }}>
+            <span className="status-dot green" />{participants.length} online
+          </span>
+          <button
+            className="btn-danger"
+            onClick={() => router.push("/")}
+            style={{
+              background: "transparent",
+              color: "var(--red-leave)",
+              border: "1px solid var(--red-leave)",
+              padding: "3px 10px",
+              borderRadius: 3,
+              fontSize: 11,
+              cursor: "pointer",
+            }}
+          >
+            Leave Session
+          </button>
+        </div>
       </div>
 
       <div style={{ display: "flex", minHeight: 480 }}>
-        {/* participants */}
-        <aside style={{ width: 200, background: "var(--bg-sidebar)", padding: "14px 12px" }}>
+        {/* participants + admin panel */}
+        <aside style={{ width: 200, background: "var(--bg-sidebar)", padding: "14px 12px", display: "flex", flexDirection: "column" }}>
           <div style={{ fontSize: 11, color: "var(--text-dim)", marginBottom: 10 }}>
             PARTICIPANTS
           </div>
-          {participants.map((p) => (
-            <div key={p.socketId} style={{ fontSize: 13, padding: "5px 0", color: "var(--text-main)" }}>
-              {p.name} {!p.mic && <span style={{ color: "var(--red-leave)" }}>(muted)</span>}
+          <div style={{ flex: 1 }}>
+            {participants.map((p) => (
+              <ParticipantRow
+                key={p.socketId}
+                p={p}
+                isMe={p.socketId === myId}
+                isHost={p.isHost}
+                onContextMenu={handleContextMenu}
+              />
+            ))}
+          </div>
+
+          {amHost && (
+            <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, marginTop: 10 }}>
+              <div style={{ fontSize: 11, color: "var(--green-live)", marginBottom: 8 }}>
+                ADMIN
+              </div>
+              <button
+                className="btn-ghost"
+                onClick={() => {
+                  if (participants.length <= 1) return;
+                  const next = participants.find((p) => p.socketId !== myId);
+                  if (next) transferHost(next.socketId);
+                }}
+                disabled={participants.length <= 1}
+                style={{
+                  width: "100%",
+                  background: "transparent",
+                  color: "var(--text-main)",
+                  border: "1px solid var(--border)",
+                  padding: "5px 8px",
+                  borderRadius: 3,
+                  fontSize: 11,
+                  cursor: "pointer",
+                  textAlign: "left",
+                  marginBottom: 4,
+                }}
+              >
+                Transfer Host
+              </button>
+              <button
+                className="btn-danger"
+                onClick={() => router.push("/")}
+                style={{
+                  width: "100%",
+                  background: "transparent",
+                  color: "var(--red-leave)",
+                  border: "1px solid var(--red-leave)",
+                  padding: "5px 8px",
+                  borderRadius: 3,
+                  fontSize: 11,
+                  cursor: "pointer",
+                  textAlign: "left",
+                }}
+              >
+                End Session
+              </button>
             </div>
-          ))}
+          )}
         </aside>
 
         {/* main: clipboard share demo */}
         <section style={{ flex: 1, background: "var(--bg-editor)", padding: 20 }}>
           <div style={{ fontSize: 12, color: "var(--text-dim)", marginBottom: 8 }}>
-            {/* Real capture needs a small Electron/browser-extension listener on the
-                OS clipboard — a web page alone can't see what you copy in VS Code.
-                This textarea simulates that event for now. */}
             SIMULATE CLIPBOARD SHARE
           </div>
           <textarea
@@ -88,6 +269,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
             }}
           />
           <button
+            className="btn"
             onClick={() => {
               if (!clipInput.trim()) return;
               shareClipboard(clipInput);
@@ -112,6 +294,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
           {clipboardFeed.map((entry, i) => (
             <div
               key={i}
+              className="fade-in"
               style={{
                 marginTop: 8,
                 background: "#181818",
@@ -139,10 +322,16 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
         >
           <div style={{ flex: 1, padding: 12, overflowY: "auto" }}>
             {messages.map((m, i) => (
-              <div key={i} style={{ marginBottom: 10, fontSize: 13 }}>
-                <div style={{ color: "var(--text-bright)", fontSize: 12 }}>{m.name}</div>
-                <div style={{ color: "var(--text-main)" }}>{m.text}</div>
-              </div>
+              "system" in m ? (
+                <div key={i} style={{ marginBottom: 8, fontSize: 11.5, color: "var(--text-dim)", fontStyle: "italic" }}>
+                  {m.text}
+                </div>
+              ) : (
+                <div key={i} style={{ marginBottom: 10, fontSize: 13 }}>
+                  <div style={{ color: "var(--text-bright)", fontSize: 12 }}>{m.name}</div>
+                  <div style={{ color: "var(--text-main)" }}>{m.text}</div>
+                </div>
+              )
             ))}
           </div>
           <div style={{ padding: 10, borderTop: "1px solid var(--border)", display: "flex", gap: 6 }}>
@@ -169,6 +358,54 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
           </div>
         </aside>
       </div>
+
+      {/* right-click context menu */}
+      {ctxMenu && (
+        <div
+          ref={menuRef}
+          style={{
+            position: "fixed",
+            left: ctxMenu.x,
+            top: ctxMenu.y,
+            background: "var(--bg-sidebar)",
+            border: "1px solid var(--border)",
+            borderRadius: 4,
+            boxShadow: "0 4px 16px rgba(0,0,0,0.4)",
+            zIndex: 1000,
+            minWidth: 160,
+            padding: "4px 0",
+          }}
+        >
+          <div
+            onClick={() => {
+              kickParticipant(ctxMenu.participantId);
+              setCtxMenu(null);
+            }}
+            style={{
+              padding: "8px 14px",
+              fontSize: 13,
+              color: "var(--red-leave)",
+              cursor: "pointer",
+            }}
+          >
+            Remove from Room
+          </div>
+          <div
+            onClick={() => {
+              transferHost(ctxMenu.participantId);
+              setCtxMenu(null);
+            }}
+            style={{
+              padding: "8px 14px",
+              fontSize: 13,
+              color: "var(--text-main)",
+              cursor: "pointer",
+            }}
+          >
+            Make Host
+          </div>
+        </div>
+      )}
     </main>
   );
 }

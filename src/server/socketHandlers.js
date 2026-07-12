@@ -1,25 +1,37 @@
 // In-memory presence per room. Swap for Redis if you ever run more than
 // one server instance — for a single-instance fun project this is enough.
-const rooms = new Map(); // roomId -> Map<socketId, { name, mic, camera }>
+const rooms = new Map(); // roomId -> { participants: Map<socketId, { name, mic, camera, isHost }>, hostId: string|null }
 
 function getRoomState(roomId) {
-  if (!rooms.has(roomId)) rooms.set(roomId, new Map());
+  if (!rooms.has(roomId)) {
+    rooms.set(roomId, { participants: new Map(), hostId: null });
+  }
   return rooms.get(roomId);
 }
 
 function registerSocketHandlers(io) {
+  function broadcastParticipants(roomId) {
+    const state = getRoomState(roomId);
+    io.to(roomId).emit("room:participants", Array.from(state.participants.entries()));
+  }
   io.on("connection", (socket) => {
     let currentRoom = null;
 
     // --- presence ---------------------------------------------------
-    socket.on("room:join", ({ roomId, name }) => {
+    socket.on("room:join", ({ roomId, name, isHost }) => {
       currentRoom = roomId;
       socket.join(roomId);
 
       const state = getRoomState(roomId);
-      state.set(socket.id, { name, mic: true, camera: true });
+      const isHostJoined = isHost === true || state.participants.size === 0;
+      state.participants.set(socket.id, { name, mic: true, camera: true, isHost: isHostJoined });
 
-      io.to(roomId).emit("room:participants", Array.from(state.entries()));
+      if (isHostJoined) {
+        state.hostId = socket.id;
+      }
+
+      broadcastParticipants(roomId);
+      socket.emit("room:host", state.hostId);
       socket.to(roomId).emit("room:system", `${name} joined the room`);
     });
 
@@ -35,11 +47,45 @@ function registerSocketHandlers(io) {
     socket.on("presence:update", ({ mic, camera }) => {
       if (!currentRoom) return;
       const state = getRoomState(currentRoom);
-      const entry = state.get(socket.id);
+      const entry = state.participants.get(socket.id);
       if (entry) {
         Object.assign(entry, { mic, camera });
-        io.to(currentRoom).emit("room:participants", Array.from(state.entries()));
+        broadcastParticipants(currentRoom);
       }
+    });
+
+    // --- admin: kick a participant ------------------------------------
+    socket.on("admin:kick", ({ targetId }) => {
+      if (!currentRoom) return;
+      const state = getRoomState(currentRoom);
+      if (state.hostId !== socket.id) return;
+      const target = state.participants.get(targetId);
+      if (!target || target.isHost) return;
+      io.to(targetId).emit("room:kicked");
+      io.to(targetId).emit("room:system", "You were removed from the room by the host.");
+      const sock = io.sockets.sockets.get(targetId);
+      if (sock) {
+        sock.leave(currentRoom);
+        state.participants.delete(targetId);
+        broadcastParticipants(currentRoom);
+        io.to(currentRoom).emit("room:system", `${target.name} was removed by the host.`);
+      }
+    });
+
+    // --- admin: transfer host -----------------------------------------
+    socket.on("admin:transfer", ({ targetId }) => {
+      if (!currentRoom) return;
+      const state = getRoomState(currentRoom);
+      if (state.hostId !== socket.id) return;
+      const target = state.participants.get(targetId);
+      if (!target) return;
+      const oldHost = state.participants.get(state.hostId);
+      if (oldHost) oldHost.isHost = false;
+      target.isHost = true;
+      state.hostId = targetId;
+      broadcastParticipants(currentRoom);
+      io.to(currentRoom).emit("room:host", targetId);
+      io.to(currentRoom).emit("room:system", `${target.name} is now the host.`);
     });
 
     // --- clipboard share (the signature feature) ---------------------
@@ -63,8 +109,6 @@ function registerSocketHandlers(io) {
     });
 
     // --- WebRTC signaling relay ---------------------------------------
-    // Actual video/audio never touches this server — only the offer/answer/
-    // ICE candidates do, so peers can find each other and connect directly.
     socket.on("webrtc:signal", ({ roomId, targetId, signal }) => {
       io.to(targetId).emit("webrtc:signal", { from: socket.id, signal });
     });
@@ -72,10 +116,24 @@ function registerSocketHandlers(io) {
     function leaveCurrentRoom(sock, roomId) {
       if (!roomId) return;
       const state = getRoomState(roomId);
-      const entry = state.get(sock.id);
-      state.delete(sock.id);
+      const entry = state.participants.get(sock.id);
+      state.participants.delete(sock.id);
+
+      // If host left, transfer to next participant
+      if (state.hostId === sock.id && state.participants.size > 0) {
+        const nextHost = state.participants.entries().next().value;
+        if (nextHost) {
+          nextHost[1].isHost = true;
+          state.hostId = nextHost[0];
+          io.to(roomId).emit("room:host", nextHost[0]);
+          io.to(roomId).emit("room:system", `${nextHost[1].name} is now the host.`);
+        }
+      } else if (state.participants.size === 0) {
+        state.hostId = null;
+      }
+
       sock.leave(roomId);
-      io.to(roomId).emit("room:participants", Array.from(state.entries()));
+      broadcastParticipants(roomId);
       if (entry) io.to(roomId).emit("room:system", `${entry.name} left the room`);
     }
   });

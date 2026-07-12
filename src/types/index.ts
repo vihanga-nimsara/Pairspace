@@ -3,6 +3,7 @@ export type Participant = {
   name: string;
   mic: boolean;
   camera: boolean;
+  isHost: boolean;
 };
 
 export type ChatMessage = {
