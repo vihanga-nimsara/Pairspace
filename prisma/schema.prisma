@@ -1,0 +1,87 @@
+// PairSpace data model.
+// SQLite by default so the project runs with zero setup; point DATABASE_URL
+// at Postgres/Supabase later without changing anything else.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  avatarUrl String?
+  createdAt DateTime @default(now())
+
+  rooms         Room[]          @relation("RoomHost")
+  participants  Participant[]
+  clipboardLogs ClipboardEntry[]
+  messages      Message[]
+}
+
+model Room {
+  id        String   @id @default(cuid())
+  code      String   @unique // short shareable code, e.g. "4k2p"
+  name      String?
+  hostId    String
+  host      User     @relation("RoomHost", fields: [hostId], references: [id])
+  createdAt DateTime @default(now())
+  endedAt   DateTime?
+
+  participants  Participant[]
+  clipboardLogs ClipboardEntry[]
+  messages      Message[]
+  notes         Note[]
+}
+
+model Participant {
+  id       String   @id @default(cuid())
+  roomId   String
+  room     Room     @relation(fields: [roomId], references: [id])
+  userId   String
+  user     User     @relation(fields: [userId], references: [id])
+  joinedAt DateTime @default(now())
+  leftAt   DateTime?
+
+  @@index([roomId])
+}
+
+// Every clipboard share, kept for the in-room "Code History" feed.
+model ClipboardEntry {
+  id        String   @id @default(cuid())
+  roomId    String
+  room      Room     @relation(fields: [roomId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  code      String
+  language  String?
+  createdAt DateTime @default(now())
+
+  @@index([roomId, createdAt])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  roomId    String
+  room      Room     @relation(fields: [roomId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  text      String
+  createdAt DateTime @default(now())
+
+  @@index([roomId, createdAt])
+}
+
+// One shared, always-current notes doc per room (the "Shared Notes" feature).
+model Note {
+  id        String   @id @default(cuid())
+  roomId    String   @unique
+  room      Room     @relation(fields: [roomId], references: [id])
+  content   String   @default("")
+  updatedAt DateTime @updatedAt
+}

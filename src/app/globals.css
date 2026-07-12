@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-editor: #1e1e1e;
+  --bg-sidebar: #252526;
+  --bg-activity: #333333;
+  --bg-titlebar: #323233;
+  --bg-tab-active: #1e1e1e;
+  --bg-tab-inactive: #2d2d2d;
+  --border: #3c3c3c;
+
+  --text-main: #d4d4d4;
+  --text-dim: #858585;
+  --text-bright: #ffffff;
+
+  --blue: #569cd6;
+  --blue-status: #007acc;
+  --blue-btn: #0e639c;
+  --blue-btn-hover: #1177bb;
+  --green-comment: #6a9955;
+  --green-live: #89d185;
+  --orange-str: #ce9178;
+  --yellow-fn: #dcdcaa;
+  --teal-type: #4ec9b0;
+  --red-leave: #c94f4f;
+
+  --font-ui: "Segoe UI", "Segoe UI Web", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Code", "Consolas", "JetBrains Mono", monospace;
+}
+
+body {
+  background: #111112;
+  color: var(--text-main);
+  font-family: var(--font-ui);
+}
+
+/* Shared "editor chrome" building blocks, reused by the homepage and the
+   session room so both feel like the same product. See the design mockups
+   (pairspace-homepage.html, pairspace-session.html) for the full reference. */
+.ide-shell {
+  max-width: 1180px;
+  margin: 36px auto;
+  border: 1px solid #000;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.7);
+}
+
+.titlebar {
+  background: var(--bg-titlebar);
+  height: 38px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-bottom: 1px solid #000;
+}
