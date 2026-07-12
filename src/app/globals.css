@@ -53,7 +53,7 @@
 }
 
 body {
-  background: #111112;
+  background: #000;
   color: var(--text-main);
   font-family: var(--font-mono);
 }

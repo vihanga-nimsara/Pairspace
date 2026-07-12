@@ -246,6 +246,42 @@ export default function HomePage() {
         </div>
       </div>
 
+      {/* SIGNALING.md */}
+      <div style={{ borderTop: "1px solid #000" }}>
+        <div className="titlebar">
+          <span style={{ fontSize: 12.5, color: "var(--text-dim)" }}>PairSpace — SIGNALING.md</span>
+        </div>
+        <div style={{ padding: "28px 36px", background: "var(--bg-editor)", fontFamily: "var(--font-mono)", fontSize: 13, lineHeight: 1.7 }}>
+          <h2 style={{ fontSize: 17, color: "var(--text-bright)", marginBottom: 14, fontWeight: 400 }}>
+            Phase 1: The Introduction (Signaling Server)
+          </h2>
+          <div style={{ color: "var(--text-main)", marginBottom: 12 }}>
+            Because web browsers cannot automatically discover each other over the internet due to security firewalls, they need an intermediary to introduce them. This is where your backend server and the Room Code come in.
+          </div>
+          <div style={{ color: "var(--text-dim)", marginBottom: 6, paddingLeft: 16 }}>
+            <span style={{ color: "var(--blue)" }}>Creating a Room:</span> When the host clicks &quot;Start Coding Session,&quot; the browser contacts your central server via a persistent connection (WebSockets). It registers a unique room ID and tells the server, &quot;I am waiting inside this room.&quot;
+          </div>
+          <div style={{ color: "var(--text-dim)", marginBottom: 6, paddingLeft: 16 }}>
+            <span style={{ color: "var(--blue)" }}>Joining a Room:</span> When the guest types in that code and clicks &quot;Join Session,&quot; their browser tells the server, &quot;Put me in that same room ID.&quot;
+          </div>
+          <div style={{ color: "var(--text-dim)", marginBottom: 14, paddingLeft: 16 }}>
+            <span style={{ color: "var(--blue)" }}>The Handshake:</span> The server notices both users are in the same room. It takes their network configuration details (called SDP and ICE candidates) and swaps them. Once those digital business cards are exchanged, the server steps out of the way completely.
+          </div>
+          <h2 style={{ fontSize: 17, color: "var(--text-bright)", marginBottom: 14, fontWeight: 400 }}>
+            Phase 2: The Direct Pipeline (WebRTC Peer Connection)
+          </h2>
+          <div style={{ color: "var(--text-main)", marginBottom: 12 }}>
+            Now that the two browsers know each other's network addresses, they establish a Peer-to-Peer (P2P) connection. Data travels directly across the internet from one user's computer to the other.
+          </div>
+          <div style={{ color: "var(--text-dim)", marginBottom: 6, paddingLeft: 16 }}>
+            <span style={{ color: "var(--green-live)" }}>1. The Media Stream (Video &amp; Audio):</span> The browser captures the selected window (like your Cursor or VS Code editor) along with the webcam and microphone feeds. These are compressed into media tracks and streamed continuously across the P2P connection.
+          </div>
+          <div style={{ color: "var(--text-dim)", marginBottom: 14, paddingLeft: 16 }}>
+            <span style={{ color: "var(--green-live)" }}>2. The Data Channel (The Clipboard Sync):</span> WebRTC allows you to open a raw text data pipeline alongside the video stream. When the host copies code, the snippet is instantly bundled into a tiny data packet and sent down the raw text pipeline. The guest's browser receives it and immediately updates the UI.
+          </div>
+        </div>
+      </div>
+
       {/* clipboard_daemon.diff */}
       <div style={{ borderTop: "1px solid #000" }}>
         <div className="titlebar">

@@ -10,10 +10,17 @@ export type SystemMessage = {
   system: true;
 };
 
+export type AiMessage = {
+  name: string;
+  text: string;
+  timestamp: number;
+  ai: true;
+};
+
 export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
   const socketRef = useRef<Socket | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
-  const [messages, setMessages] = useState<(ChatMessage | SystemMessage)[]>([]);
+  const [messages, setMessages] = useState<(ChatMessage | SystemMessage | AiMessage)[]>([]);
   const [clipboardFeed, setClipboardFeed] = useState<ClipboardShare[]>([]);
   const [hostId, setHostId] = useState<string | null>(null);
   const [kicked, setKicked] = useState(false);
@@ -63,6 +70,10 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
     socketRef.current?.emit("clipboard:share", { roomId, name, code, language });
   }, [roomId, name]);
 
+  const addAiMessage = useCallback((text: string) => {
+    setMessages((prev) => [...prev, { name: "PairSpace AI", text, timestamp: Date.now(), ai: true }]);
+  }, []);
+
   const kickParticipant = useCallback((targetId: string) => {
     socketRef.current?.emit("admin:kick", { targetId });
   }, []);
@@ -79,6 +90,7 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
     kicked,
     sendMessage,
     shareClipboard,
+    addAiMessage,
     kickParticipant,
     transferHost,
   };
