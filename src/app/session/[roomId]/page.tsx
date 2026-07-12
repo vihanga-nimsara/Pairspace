@@ -15,13 +15,36 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
 
   const [chatInput, setChatInput] = useState("");
   const [clipInput, setClipInput] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  function copyInviteLink() {
+    navigator.clipboard.writeText(window.location.href);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
 
   return (
     <main className="ide-shell" style={{ maxWidth: 1000 }}>
       <div className="titlebar" style={{ justifyContent: "space-between" }}>
-        <span style={{ fontSize: 12.5, color: "var(--text-dim)" }}>
-          PairSpace — session #{roomId}
-        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <span style={{ fontSize: 12.5, color: "var(--text-dim)" }}>
+            PairSpace — session #{roomId}
+          </span>
+          <button
+            onClick={copyInviteLink}
+            style={{
+              background: "var(--blue-btn)",
+              color: "#fff",
+              border: "none",
+              padding: "3px 10px",
+              borderRadius: 3,
+              fontSize: 11,
+              cursor: "pointer",
+            }}
+          >
+            {copied ? "Copied!" : "Copy Invite Link"}
+          </button>
+        </div>
         <span style={{ fontSize: 12, color: "var(--green-live)" }}>
           {participants.length} online
         </span>

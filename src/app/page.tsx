@@ -10,6 +10,7 @@ export default function HomePage() {
   const router = useRouter();
   const [joinCode, setJoinCode] = useState("");
   const [loading, setLoading] = useState(false);
+  const [createdCode, setCreatedCode] = useState<string | null>(null);
 
   async function startSession() {
     setLoading(true);
@@ -20,7 +21,11 @@ export default function HomePage() {
     });
     const data = await res.json();
     setLoading(false);
-    if (data.code) router.push(`/session/${data.code}`);
+    if (data.code) setCreatedCode(data.code);
+  }
+
+  function goToSession(code: string) {
+    router.push(`/session/${code}`);
   }
 
   function joinSession() {
@@ -48,50 +53,108 @@ export default function HomePage() {
           Meet. Code. Share. Ask AI.
         </h1>
 
-        <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-          <button
-            onClick={startSession}
-            disabled={loading}
+        {createdCode ? (
+          <div
             style={{
-              background: "var(--blue-btn)",
-              color: "#fff",
-              border: "none",
-              padding: "10px 20px",
-              borderRadius: 3,
-              fontSize: 14,
+              background: "var(--bg-sidebar)",
+              border: "1px solid var(--border)",
+              borderRadius: 6,
+              padding: "28px 32px",
+              display: "inline-block",
+              textAlign: "center",
             }}
           >
-            {loading ? "Creating…" : "Start Coding Session"}
-          </button>
+            <div style={{ fontSize: 12, color: "var(--text-dim)", marginBottom: 8 }}>
+              ROOM CREATED — SHARE THIS CODE
+            </div>
+            <div
+              style={{
+                fontFamily: "var(--font-mono)",
+                fontSize: 40,
+                color: "var(--text-bright)",
+                letterSpacing: 8,
+                marginBottom: 16,
+              }}
+            >
+              {createdCode}
+            </div>
+            <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(createdCode);
+                }}
+                style={{
+                  background: "var(--blue-btn)",
+                  color: "#fff",
+                  border: "none",
+                  padding: "10px 20px",
+                  borderRadius: 3,
+                  fontSize: 14,
+                }}
+              >
+                Copy Code
+              </button>
+              <button
+                onClick={() => goToSession(createdCode)}
+                style={{
+                  background: "transparent",
+                  color: "var(--text-main)",
+                  border: "1px solid var(--border)",
+                  padding: "10px 20px",
+                  borderRadius: 3,
+                  fontSize: 14,
+                }}
+              >
+                Enter Session
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+            <button
+              onClick={startSession}
+              disabled={loading}
+              style={{
+                background: "var(--blue-btn)",
+                color: "#fff",
+                border: "none",
+                padding: "10px 20px",
+                borderRadius: 3,
+                fontSize: 14,
+              }}
+            >
+              {loading ? "Creating…" : "Start Coding Session"}
+            </button>
 
-          <input
-            value={joinCode}
-            onChange={(e) => setJoinCode(e.target.value)}
-            placeholder="Room code"
-            style={{
-              background: "var(--bg-editor)",
-              border: "1px solid var(--border)",
-              color: "var(--text-main)",
-              padding: "10px 14px",
-              borderRadius: 3,
-              fontFamily: "var(--font-mono)",
-              width: 120,
-            }}
-          />
-          <button
-            onClick={joinSession}
-            style={{
-              background: "transparent",
-              color: "var(--text-main)",
-              border: "1px solid var(--border)",
-              padding: "10px 20px",
-              borderRadius: 3,
-              fontSize: 14,
-            }}
-          >
-            Join Session
-          </button>
-        </div>
+            <input
+              value={joinCode}
+              onChange={(e) => setJoinCode(e.target.value)}
+              placeholder="Room code"
+              style={{
+                background: "var(--bg-editor)",
+                border: "1px solid var(--border)",
+                color: "var(--text-main)",
+                padding: "10px 14px",
+                borderRadius: 3,
+                fontFamily: "var(--font-mono)",
+                width: 120,
+              }}
+            />
+            <button
+              onClick={joinSession}
+              style={{
+                background: "transparent",
+                color: "var(--text-main)",
+                border: "1px solid var(--border)",
+                padding: "10px 20px",
+                borderRadius: 3,
+                fontSize: 14,
+              }}
+            >
+              Join Session
+            </button>
+          </div>
+        )}
       </div>
     </main>
   );
