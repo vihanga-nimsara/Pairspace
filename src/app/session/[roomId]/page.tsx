@@ -500,7 +500,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
               // 🎵 lofi_daemon.sh // Ambient frequencies active
             </div>
             <iframe
-              src="https://open.spotify.com/embed/playlist/37i9dQZF1DWWQRwui0S6Yd?utm_source=generator&theme=0"
+              src="https://open.spotify.com/embed/playlist/37i9dQZF1DWWQRwui0ExPn?utm_source=generator&theme=0"
               width="100%"
               height="80"
               frameBorder="0"
