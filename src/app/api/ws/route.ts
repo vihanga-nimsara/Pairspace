@@ -1,81 +1,148 @@
+import { Redis } from "@upstash/redis";
+
 export const runtime = "edge";
 
-interface Participant {
-  name: string;
-  mic: boolean;
-  camera: boolean;
-  isHost: boolean;
+// --- Shared state via Upstash Redis (cross-instance) --------------------
+// Falls back to in-memory Map if env vars aren't set (local dev).
+
+let redis: any = null;
+if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+  redis = new Redis({
+    url: process.env.UPSTASH_REDIS_REST_URL,
+    token: process.env.UPSTASH_REDIS_REST_TOKEN,
+  });
 }
 
-interface SseClient {
-  controller: ReadableStreamDefaultController;
-  clientId: string;
-}
+const ROOM_PARTICIPANTS = (roomId: string) => `room:${roomId}:participants`;
+const ROOM_HOST = (roomId: string) => `room:${roomId}:host`;
+const ROOM_MESSAGES = (roomId: string) => `room:${roomId}:messages`;
+const ROOM_MSG_COUNTER = (roomId: string) => `room:${roomId}:msgCounter`;
 
-interface Room {
-  participants: Map<string, Participant>;
-  hostId: string | null;
-  sseClients: SseClient[];
-}
+// In-memory fallback (same-instance only)
+const memStore = new Map<string, any>();
 
-// @ts-ignore - shared across requests in the same Edge isolate
-const store: Map<string, Room> = (globalThis as any).__roomStore || new Map();
-// @ts-ignore
-if (!(globalThis as any).__roomStore) (globalThis as any).__roomStore = store;
-
-function getRoom(roomId: string): Room {
-  if (!store.has(roomId)) {
-    store.set(roomId, { participants: new Map(), hostId: null, sseClients: [] });
+function memRoom(roomId: string) {
+  if (!memStore.has(roomId)) {
+    memStore.set(roomId, { participants: new Map(), hostId: null, messages: [], msgCounter: 0 });
   }
-  return store.get(roomId)!;
+  return memStore.get(roomId);
 }
 
-function sseSend(client: SseClient, data: unknown) {
+// --- Participants -------------------------------------------------------
+async function addParticipant(roomId: string, clientId: string, data: any) {
+  if (redis) {
+    await redis.hset(ROOM_PARTICIPANTS(roomId), { [clientId]: JSON.stringify(data) });
+  } else {
+    memRoom(roomId).participants.set(clientId, data);
+  }
+}
+
+async function removeParticipant(roomId: string, clientId: string) {
+  if (redis) {
+    await redis.hdel(ROOM_PARTICIPANTS(roomId), clientId);
+  } else {
+    memRoom(roomId).participants.delete(clientId);
+  }
+}
+
+async function getParticipants(roomId: string): Promise<[string, any][]> {
+  if (redis) {
+    const raw: Record<string, string> | null = await redis.hgetall(ROOM_PARTICIPANTS(roomId));
+    if (!raw) return [];
+    return Object.entries(raw).map(([id, val]) => [id, JSON.parse(val)]);
+  }
+  return Array.from(memRoom(roomId).participants.entries());
+}
+
+async function getParticipantCount(roomId: string): Promise<number> {
+  if (redis) {
+    return await redis.hlen(ROOM_PARTICIPANTS(roomId));
+  }
+  return memRoom(roomId).participants.size;
+}
+
+async function getParticipant(roomId: string, clientId: string): Promise<any | null> {
+  if (redis) {
+    const raw = await redis.hget(ROOM_PARTICIPANTS(roomId), clientId);
+    return raw ? JSON.parse(raw as string) : null;
+  }
+  return memRoom(roomId).participants.get(clientId) ?? null;
+}
+
+// --- Host ---------------------------------------------------------------
+async function setHost(roomId: string, hostId: string | null) {
+  if (redis) {
+    if (hostId) await redis.set(ROOM_HOST(roomId), hostId);
+    else await redis.del(ROOM_HOST(roomId));
+  } else {
+    memRoom(roomId).hostId = hostId;
+  }
+}
+
+async function getHost(roomId: string): Promise<string | null> {
+  if (redis) {
+    return await redis.get(ROOM_HOST(roomId));
+  }
+  return memRoom(roomId).hostId;
+}
+
+// --- Messages -----------------------------------------------------------
+async function addMessage(roomId: string, msg: any) {
+  if (redis) {
+    const id = await redis.incr(ROOM_MSG_COUNTER(roomId));
+    msg.id = id;
+    await redis.lpush(ROOM_MESSAGES(roomId), JSON.stringify(msg));
+    await redis.ltrim(ROOM_MESSAGES(roomId), 0, 99);
+  } else {
+    const room = memRoom(roomId);
+    room.msgCounter++;
+    msg.id = room.msgCounter;
+    room.messages.unshift(msg);
+    if (room.messages.length > 100) room.messages.length = 100;
+  }
+}
+
+async function getNewMessages(roomId: string, sinceId = 0): Promise<any[]> {
+  if (redis) {
+    const raw = await redis.lrange(ROOM_MESSAGES(roomId), 0, -1);
+    if (!raw || raw.length === 0) return [];
+    return raw
+      .map((m: string) => JSON.parse(m))
+      .filter((m: any) => m.id > sinceId)
+      .reverse();
+  }
+  const room = memRoom(roomId);
+  return room.messages.filter((m: any) => m.id > sinceId).reverse();
+}
+
+// --- SSE helpers --------------------------------------------------------
+function sseSend(controller: ReadableStreamDefaultController, data: unknown) {
   try {
-    client.controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(data)}\n\n`));
+    controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(data)}\n\n`));
   } catch {}
 }
 
-function broadcastSSE(roomId: string, data: unknown) {
-  const room = store.get(roomId);
-  if (!room) return;
-  room.sseClients.forEach((c) => sseSend(c, data));
-}
+// --- Message handler ----------------------------------------------------
+async function handleMessage(clientId: string | null, msg: any) {
+  const { type } = msg;
 
-function broadcastParticipants(roomId: string) {
-  const room = store.get(roomId);
-  if (!room) return;
-  const list = Array.from(room.participants.entries()).map(([id, p]) => [
-    id,
-    { name: p.name, mic: p.mic, camera: p.camera, isHost: p.isHost },
-  ]);
-  broadcastSSE(roomId, { type: "room:participants", participants: list });
-}
-
-function leaveRoom(clientId: string, roomId: string) {
-  const room = store.get(roomId);
-  if (!room) return;
-  const entry = room.participants.get(clientId);
-  if (!entry) return;
-  room.participants.delete(clientId);
-
-  if (room.hostId === clientId && room.participants.size > 0) {
-    const nextHost = room.participants.entries().next().value;
-    if (nextHost) {
-      nextHost[1].isHost = true;
-      room.hostId = nextHost[0];
-      broadcastSSE(roomId, { type: "room:host", hostId: nextHost[0] });
-      broadcastSSE(roomId, { type: "room:system", text: `${nextHost[1].name} is now the host.` });
-    }
-  } else if (room.participants.size === 0) {
-    room.hostId = null;
+  if (type === "room:join") {
+    const { roomId, name, isHost } = msg;
+    const cid = clientId || name + Date.now();
+    const count = await getParticipantCount(roomId);
+    const isHostJoined = isHost || count === 0;
+    await addParticipant(roomId, cid, { name, mic: true, camera: true, isHost: isHostJoined });
+    if (isHostJoined) await setHost(roomId, cid);
+    await addMessage(roomId, { type: "room:system", text: `${name} joined the room` });
   }
 
-  broadcastParticipants(roomId);
-  broadcastSSE(roomId, { type: "room:system", text: `${entry.name} left the room` });
+  if (type === "chat:message") {
+    const { roomId, name, text } = msg;
+    await addMessage(roomId, { type: "chat:new", name, text, timestamp: Date.now() });
+  }
 }
 
-// --- GET: SSE stream — room:join is handled HERE (same invocation) -----
+// --- GET: SSE stream ----------------------------------------------------
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const roomId = searchParams.get("roomId") || "unknown";
@@ -83,38 +150,54 @@ export async function GET(request: Request) {
   const name = searchParams.get("name");
   const isHost = searchParams.get("isHost") === "true";
 
-  const room = getRoom(roomId);
-
-  // Process room:join immediately (same Edge isolate as SSE)
+  // Process room:join immediately
   if (name) {
-    const isHostJoined = isHost || room.participants.size === 0;
-    room.participants.set(clientId, { name, mic: true, camera: true, isHost: isHostJoined });
-    if (isHostJoined) room.hostId = clientId;
-    broadcastParticipants(roomId);
-    broadcastSSE(roomId, { type: "room:host", hostId: room.hostId });
-    broadcastSSE(roomId, { type: "room:system", text: `${name} joined the room` });
+    await handleMessage(clientId, { type: "room:join", roomId, name, isHost });
   }
 
-  const stream = new ReadableStream({
-    start(controller) {
-      const client: SseClient = { controller, clientId };
-      room.sseClients.push(client);
+  let lastMsgId = 0;
 
-      // Send current state immediately
-      const list = Array.from(room.participants.entries()).map(([id, p]) => [
-        id,
-        { name: p.name, mic: p.mic, camera: p.camera, isHost: p.isHost },
-      ]);
-      sseSend(client, { type: "room:participants", participants: list });
+  const stream = new ReadableStream({
+    async start(controller) {
+      // Push current participant list
+      const list = await getParticipants(roomId);
+      sseSend(controller, { type: "room:participants", participants: list });
+
+      const hostId = await getHost(roomId);
+      if (hostId) sseSend(controller, { type: "room:host", hostId });
+
+      // Poll Redis every 1.5s for new messages
+      const poller = setInterval(async () => {
+        try {
+          const newMsgs = await getNewMessages(roomId, lastMsgId);
+          for (const m of newMsgs) {
+            if (m.id > lastMsgId) lastMsgId = m.id;
+            if (m.type === "room:participants" || m.type === "room:host") continue;
+            // Also refresh participant list periodically
+            if (m.type === "room:system" || m.type === "chat:new") {
+              sseSend(controller, m);
+            }
+          }
+          // Refresh participant list
+          const list = await getParticipants(roomId);
+          sseSend(controller, { type: "room:participants", participants: list });
+        } catch {}
+      }, 1500);
 
       const keepAlive = setInterval(() => {
-        sseSend(client, { type: "ping" });
+        sseSend(controller, { type: "ping" });
       }, 15000);
 
       request.signal.addEventListener("abort", () => {
-        room.sseClients = room.sseClients.filter((c) => c.controller !== controller);
-        leaveRoom(clientId, roomId);
+        clearInterval(poller);
         clearInterval(keepAlive);
+        if (name) {
+          removeParticipant(roomId, clientId).then(() => {
+            getParticipantCount(roomId).then((count) => {
+              if (count === 0) setHost(roomId, null);
+            });
+          });
+        }
       });
     },
   });
@@ -128,15 +211,10 @@ export async function GET(request: Request) {
   });
 }
 
-// --- POST: relay client messages to SSE streams on this isolate --------
+// --- POST: receive messages from client --------------------------------
 export async function POST(request: Request) {
   const msg = await request.json();
-  const roomId = (msg as any).roomId || "";
-
-  if ((msg as any).type === "chat:message") {
-    const { name, text } = msg as any;
-    broadcastSSE(roomId, { type: "chat:new", name, text, timestamp: Date.now() });
-  }
-
+  const clientId = (msg as any).clientId || null;
+  await handleMessage(clientId, msg);
   return new Response("ok");
 }
