@@ -181,11 +181,9 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
   const {
     participants,
     messages,
-    clipboardFeed,
     hostId,
     kicked,
     sendMessage,
-    shareClipboard,
     addAiMessage,
     kickParticipant,
     transferHost,
@@ -217,64 +215,12 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
   }
 
   const [chatInput, setChatInput] = useState("");
-  const [clipInput, setClipInput] = useState("");
-  const [sentFeed, setSentFeed] = useState<{ name: string; code: string; timestamp: number }[]>([]);
   const [sentChat, setSentChat] = useState<{ name: string; text: string; timestamp: number }[]>([]);
-  const lastFeedIdRef = useRef(0);
   const [copied, setCopied] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<ContextMenu | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [sidebarTab, setSidebarTab] = useState<"peers" | "scratch">("peers");
-  const chatRef = useRef<HTMLDivElement>(null);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [atBottom, setAtBottom] = useState(true);
-  const prevLenRef = useRef(messages.length);
-  const feedItems = useMemo(() => {
-    const seen = new Set<string>();
-    const all: { name: string; code: string; timestamp: number }[] = [];
-    for (const item of [...clipboardFeed, ...sentFeed]) {
-      const key = item.code + item.name + item.timestamp;
-      if (!seen.has(key)) { seen.add(key); all.push(item); }
-    }
-    return all;
-  }, [clipboardFeed, sentFeed]);
 
-  const allMessages = useMemo(() => {
-    const seen = new Set<string>();
-    const combined: any[] = [];
-    for (const m of [...sentChat, ...messages]) {
-      const isChat = "name" in m && !("system" in m) && !("ai" in m);
-      if (isChat) {
-        const key = `${(m as any).name}:${(m as any).text}:${(m as any).timestamp}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-      }
-      combined.push(m);
-    }
-    return combined;
-  }, [sentChat, messages]);
-
-  const filteredMessages = allMessages.filter((m) => !("system" in m));
-
-  function isAtBottom(threshold = 20) {
-    const el = chatRef.current;
-    if (!el) return true;
-    return el.scrollHeight - el.scrollTop - el.clientHeight < threshold;
-  }
-
-  function scrollToBottom() {
-    const el = chatRef.current;
-    if (el) { el.scrollTop = el.scrollHeight; }
-  }
-
-  useEffect(() => {
-    if (messages.length > prevLenRef.current) {
-      if (!isAtBottom()) {
-        setUnreadCount((c) => c + messages.length - prevLenRef.current);
-      }
-    }
-    prevLenRef.current = messages.length;
-  }, [messages.length]);
 
   function handleSendChat() {
     const text = chatInput.trim();
@@ -286,14 +232,6 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
       setTimeout(() => addAiMessage(`// Analyzing: ${question}\n// Simulated AI response.\n// Wire this to OpenRouter/Groq for real inference.`), 800);
     }
     setChatInput("");
-  }
-
-  function handleChatScroll() {
-    const bottom = isAtBottom();
-    setAtBottom(bottom);
-    if (bottom && unreadCount > 0) {
-      setUnreadCount(0);
-    }
   }
 
   useEffect(() => {
@@ -612,83 +550,64 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
           </div>
         </aside>
 
-        {/* main: clipboard share demo */}
+        {/* main: chat */}
         <section style={{ flex: 1, background: "var(--bg-editor)", padding: 20 }}>
           <div style={{ fontSize: 12, color: "var(--text-dim)", marginBottom: 8 }}>
-            SIMULATE CLIPBOARD SHARE
+            CHAT
           </div>
-          <textarea
-            value={clipInput}
-            onChange={(e) => setClipInput(e.target.value)}
-            placeholder="paste code…"
-            rows={4}
-            style={{
-              width: "100%",
-              background: "#181818",
-              color: "var(--text-main)",
-              border: "1px solid var(--border)",
-              borderRadius: 4,
-              fontFamily: "var(--font-mono)",
-              fontSize: 13,
-              padding: 10,
-            }}
-          />
-          <button
-            className="btn"
-            onClick={() => {
-              if (!clipInput.trim()) return;
-              shareClipboard(clipInput);
-              setSentFeed((prev) => [{ name, code: clipInput, timestamp: Date.now() }, ...prev]);
-              setClipInput("");
-            }}
-            style={{
-              marginTop: 8,
-              background: "var(--blue-btn)",
-              color: "#fff",
-              border: "none",
-              padding: "8px 16px",
-              borderRadius: 3,
-              fontSize: 13,
-            }}
-          >
-            Share Clipboard
-          </button>
+          <div style={{ display: "flex", gap: 6 }}>
+            <input
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") handleSendChat(); }}
+              placeholder="Type a message..."
+              style={{
+                flex: 1,
+                background: "#1e1e1e",
+                border: "1px solid var(--border)",
+                borderRadius: 4,
+                color: "var(--text-main)",
+                fontSize: 12.5,
+                padding: "6px 8px",
+              }}
+            />
+            <button
+              onClick={handleSendChat}
+              style={{ background: "var(--blue-btn)", color: "#fff", border: "none", padding: "0 14px", borderRadius: 4, fontSize: 12.5, cursor: "pointer" }}
+            >
+              Send
+            </button>
+          </div>
 
           <div style={{ marginTop: 24, fontSize: 12, color: "var(--text-dim)" }}>
-            CLIPBOARD FEED
+            FEED
           </div>
-          {feedItems.map((entry, i) => {
-            const time = new Date(entry.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-            return (
-              <div
-                key={i}
-                className="fade-in"
-                style={{
-                  marginTop: 8,
-                  background: "#181818",
-                  border: "1px solid var(--border)",
-                  borderRadius: 4,
-                  padding: "8px 10px",
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 12.5,
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+          {(() => {
+            const seen = new Set<string>();
+            const all: any[] = [];
+            for (const s of sentChat) {
+              const key = s.text + s.name + s.timestamp;
+              if (!seen.has(key)) { seen.add(key); all.push(s); }
+            }
+            for (const m of messages) {
+              if ("system" in m || "ai" in m) continue;
+              const key = m.text + m.name + m.timestamp;
+              if (!seen.has(key)) { seen.add(key); all.push(m); }
+            }
+            all.sort((a: any, b: any) => b.timestamp - a.timestamp);
+            return all.map((entry: any, i: number) => {
+              const time = new Date(entry.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+              const isMine = entry.name === name;
+              return (
+                <div key={i} style={{ marginTop: 6, background: "#181818", border: "1px solid var(--border)", borderRadius: 4, padding: "6px 10px", fontFamily: "var(--font-mono)", fontSize: 12.5 }}>
                   <div style={{ color: "var(--green-comment)", fontSize: 11 }}>
-                    // Received from {entry.name} at {time}
+                    // {isMine ? "You" : entry.name} · {time}
                   </div>
-                  <button
-                    className="btn-ghost"
-                    onClick={() => navigator.clipboard.writeText(entry.code)}
-                    style={{ background: "transparent", border: "none", color: "var(--blue)", padding: "2px 6px", borderRadius: 2, fontSize: 11 }}
-                  >
-                    [ Copy ]
-                  </button>
+                  <div style={{ color: "var(--text-main)", whiteSpace: "pre-wrap" }}>{entry.text}</div>
                 </div>
-                <div style={{ color: "var(--text-main)", whiteSpace: "pre-wrap" }}>{entry.code}</div>
-              </div>
-            );
-          })}
+              );
+            });
+          })()}
         </section>
 
 

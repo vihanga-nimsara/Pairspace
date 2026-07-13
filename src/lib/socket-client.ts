@@ -105,7 +105,7 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
   }, [roomId, name, isHost]);
 
   const sendMessage = useCallback((text: string) => {
-    fetch("/api/ws", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "chat:message", roomId, name, text }) }).catch(() => {});
+    fetch("/api/ws", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "chat:message", roomId, name, text }) }).catch((err) => console.error("sendMessage fetch error", err));
   }, [roomId, name]);
 
   const shareClipboard = useCallback((code: string, language?: string) => {
