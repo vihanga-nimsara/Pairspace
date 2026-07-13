@@ -161,6 +161,13 @@ async function handleMessage(clientId: string | null, msg: any) {
   if (type === "room:join") {
     const { roomId, name, isHost } = msg;
     const cid = clientId || name + Date.now();
+    // Remove stale participants with the same name
+    const existing = await getParticipants(roomId);
+    for (const [eid, edata] of existing) {
+      if (edata.name === name && eid !== cid) {
+        await removeParticipant(roomId, eid);
+      }
+    }
     const count = await getParticipantCount(roomId);
     const isHostJoined = isHost || count === 0;
     await addParticipant(roomId, cid, { name, mic: true, camera: true, isHost: isHostJoined });

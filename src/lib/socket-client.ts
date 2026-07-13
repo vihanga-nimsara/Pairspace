@@ -26,10 +26,10 @@ type SseData =
   | { type: "cursor:update"; name: string; line: number; file: string }
   | { type: "ping" };
 
-let clientId = "";
 function getClientId() {
-  if (!clientId) clientId = crypto.randomUUID();
-  return clientId;
+  let id = sessionStorage.getItem("pairspace_cid");
+  if (!id) { id = crypto.randomUUID(); sessionStorage.setItem("pairspace_cid", id); }
+  return id;
 }
 
 export function useRoomSocket(roomId: string, name: string, isHost: boolean) {

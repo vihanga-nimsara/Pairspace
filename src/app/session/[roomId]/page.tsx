@@ -413,7 +413,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
               <div style={{ padding: "14px 12px", display: "flex", flexDirection: "column" }}>
                 {/* Video streams */}
                 <div style={{ marginBottom: 12 }}>
-                  {participants.slice(0, 2).map((p) => {
+                  {participants.slice(0, 3).map((p) => {
                     const isMe = p.socketId === myId;
                     const isSharing = isMe && screenStream;
                     return (
