@@ -529,7 +529,6 @@ export default function HomePage() {
             <span>PairSpace — {activeFile}</span>
             <div className="flex items-center gap-2.5">
               <LiveTime />
-              <button className="btn-ghost bg-transparent text-gray-400 border-none px-2 py-[3px] rounded text-[11px]" onClick={() => router.push("/history")}>History</button>
             </div>
           </div>
 
