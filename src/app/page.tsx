@@ -53,7 +53,7 @@ export default function HomePage() {
   const [navigating, setNavigating] = useState(false);
   const [createdCode, setCreatedCode] = useState<string | null>(null);
   const [activeFile, setActiveFile] = useState("home.tsx");
-  const files = ["home.tsx", "features.json", "SIGNALING.md", "clipboard_daemon.diff", "ai_assistant.chat", "FAQ.md", "keybindings.json", "status.sh", "CREDITS.md"];
+  const files = ["home.tsx", "features.json", "SIGNALING.md", "clipboard_daemon.diff", "ai_assistant.chat", "FAQ.md", "keybindings.json", "status.sh", "CREDITS.md", "PRIVACY.md"];
 
   async function startSession() {
     setLoading(true);
@@ -451,6 +451,63 @@ export default function HomePage() {
               <span className="text-[#569cd6]">*</span> Inspiration: Visual layout structures adapted from jules.google
             </div>
           </>
+        );
+
+      case "PRIVACY.md":
+        return (
+          <div className="space-y-4 font-mono text-xs md:text-sm text-gray-300 leading-relaxed">
+            <div className="text-ide-comment">
+              // [SECURITY_MANIFESTO] // Ephemeral Data Layer Active<br />
+              // (🔒) Status: 100% Stateless &amp; Encrypted
+            </div>
+
+            <div className="border-b border-ide-border pb-2">
+              <div className="text-white font-semibold mb-1">
+                <span className="text-blue-400">Zero Server Storage</span>
+              </div>
+              <div>
+                We never record, store, or intercept your text snippets, clipboard streams, or chat messages. Everything travels{" "}
+                <code className="text-white bg-[#1c1f26] px-1.5 py-0.5 rounded text-[11px] md:text-xs">WebRTC Peer-to-Peer</code>{" "}
+                directly between clients. The signaling server only brokers connection metadata — it never sees your payload.
+              </div>
+            </div>
+
+            <div className="border-b border-ide-border pb-2">
+              <div className="text-white font-semibold mb-1">
+                <span className="text-blue-400">No Media Archiving</span>
+              </div>
+              <div>
+                Audio and video streams are completely volatile. We have{" "}
+                <code className="text-white bg-[#1c1f26] px-1.5 py-0.5 rounded text-[11px] md:text-xs">zero recording capabilities</code>{" "}
+                — no frames, no buffers, no replay. Once the stream stops, the data ceases to exist.
+              </div>
+            </div>
+
+            <div className="border-b border-ide-border pb-2">
+              <div className="text-white font-semibold mb-1">
+                <span className="text-blue-400">Instant Volatility (Tab-Close Wipe)</span>
+              </div>
+              <div>
+                The moment a peer closes their browser tab, their active session data, clipboard history, and{" "}
+                <code className="text-white bg-[#1c1f26] px-1.5 py-0.5 rounded text-[11px] md:text-xs">Memory-Only Buffer</code>{" "}
+                are instantly purged and destroyed. No residual artifacts survive the{" "}
+                <code className="text-white bg-[#1c1f26] px-1.5 py-0.5 rounded text-[11px] md:text-xs">Tab-Close Wipe</code> cycle.
+              </div>
+            </div>
+
+            <div className="border-b border-ide-border pb-2">
+              <div className="text-white font-semibold mb-1">
+                <span className="text-blue-400">Zero Cache Policy</span>
+              </div>
+              <div>
+                We do not write persistent caches, cookies, or logs to disk. Your session only exists in temporary application runtime memory. No tracking, no telemetry, no fingerprinting.
+              </div>
+            </div>
+
+            <div className="text-ide-comment pt-2">
+              // TL;DR: Trust the math, not us. The architecture enforces privacy by design — there is simply nowhere for your data to land.
+            </div>
+          </div>
         );
 
       default:

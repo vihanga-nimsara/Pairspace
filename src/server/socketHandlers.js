@@ -1,12 +1,20 @@
 // In-memory presence per room. Swap for Redis if you ever run more than
 // one server instance — for a single-instance fun project this is enough.
-const rooms = new Map(); // roomId -> { participants: Map<socketId, { name, mic, camera, isHost }>, hostId: string|null }
+const rooms = new Map(); // roomId -> { participants: Map<socketId, { name, mic, camera, isHost }>, hostId: string|null, timeoutId: null|NodeJS.Timeout }
+
+const GRACE_PERIOD_MS = 4 * 60 * 1000; // 4 minutes
 
 function getRoomState(roomId) {
   if (!rooms.has(roomId)) {
-    rooms.set(roomId, { participants: new Map(), hostId: null });
+    rooms.set(roomId, { participants: new Map(), hostId: null, timeoutId: null });
   }
   return rooms.get(roomId);
+}
+
+function scheduleDestruction(roomId, state) {
+  state.timeoutId = setTimeout(() => {
+    rooms.delete(roomId);
+  }, GRACE_PERIOD_MS);
 }
 
 function registerSocketHandlers(io) {
@@ -19,10 +27,17 @@ function registerSocketHandlers(io) {
 
     // --- presence ---------------------------------------------------
     socket.on("room:join", ({ roomId, name, isHost }) => {
+      const state = getRoomState(roomId);
+
+      // Abort self-destruct if a reconnection revives the room
+      if (state.timeoutId) {
+        clearTimeout(state.timeoutId);
+        state.timeoutId = null;
+      }
+
       currentRoom = roomId;
       socket.join(roomId);
 
-      const state = getRoomState(roomId);
       const isHostJoined = isHost === true || state.participants.size === 0;
       state.participants.set(socket.id, { name, mic: true, camera: true, isHost: isHostJoined });
 
@@ -130,6 +145,7 @@ function registerSocketHandlers(io) {
         }
       } else if (state.participants.size === 0) {
         state.hostId = null;
+        scheduleDestruction(roomId, state);
       }
 
       sock.leave(roomId);

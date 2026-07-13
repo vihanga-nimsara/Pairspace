@@ -4,3 +4,5 @@ node_modules
 *.db
 dev.db
 .DS_Store
+
+.vercel

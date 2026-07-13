@@ -10,7 +10,6 @@ const { Server } = require("socket.io");
 const { registerSocketHandlers } = require("./src/server/socketHandlers.js");
 
 const dev = process.env.NODE_ENV !== "production";
-const port = process.env.PORT || 3000;
 const app = next({ dev });
 const handle = app.getRequestHandler();
 
@@ -24,7 +23,16 @@ app.prepare().then(() => {
 
   registerSocketHandlers(io);
 
-  httpServer.listen(port, () => {
-    console.log(`> PairSpace ready on http://localhost:${port}`);
+  const PORT = process.env.PORT || 3000;
+
+  httpServer.listen(PORT, () => {
+    console.log(`> PairSpace ready on http://localhost:${PORT}`);
+  }).on("error", (err) => {
+    if (err.code === "EADDRINUSE") {
+      console.log(`> Port ${PORT} occupied. Retrying on port ${PORT + 1}...`);
+      httpServer.listen(PORT + 1);
+    } else {
+      console.error(err);
+    }
   });
 });
