@@ -1,6 +1,6 @@
 export const runtime = "edge";
 
-// --- In-memory room state (per Edge instance — works for hobby-scale) ---
+// --- Per-isolate state (shared across requests on the same Edge instance) ---
 interface Participant {
   name: string;
   mic: boolean;
@@ -19,24 +19,28 @@ interface Room {
   sseClients: SseClient[];
 }
 
-const rooms = new Map<string, Room>();
-const GRACE_PERIOD_MS = 4 * 60 * 1000;
+// @ts-ignore - globalThis is shared across requests within the same Edge isolate
+const store: Map<string, Room> = (globalThis as any).__roomStore || new Map();
+// @ts-ignore
+if (!(globalThis as any).__roomStore) (globalThis as any).__roomStore = store;
+
+const instanceId = crypto.randomUUID().slice(0, 8);
 
 function getRoom(roomId: string): Room {
-  if (!rooms.has(roomId)) {
-    rooms.set(roomId, { participants: new Map(), hostId: null, sseClients: [] });
+  if (!store.has(roomId)) {
+    store.set(roomId, { participants: new Map(), hostId: null, sseClients: [] });
   }
-  return rooms.get(roomId)!;
+  return store.get(roomId)!;
 }
 
 function sseSend(client: SseClient, data: unknown) {
   try {
     client.controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(data)}\n\n`));
-  } catch { /* closed */ }
+  } catch {}
 }
 
 function broadcastSSE(roomId: string, data: unknown, excludeClientId?: string) {
-  const room = rooms.get(roomId);
+  const room = store.get(roomId);
   if (!room) return;
   room.sseClients.forEach((c) => {
     if (c.clientId !== excludeClientId) sseSend(c, data);
@@ -44,7 +48,7 @@ function broadcastSSE(roomId: string, data: unknown, excludeClientId?: string) {
 }
 
 function broadcastParticipants(roomId: string) {
-  const room = rooms.get(roomId);
+  const room = store.get(roomId);
   if (!room) return;
   const list = Array.from(room.participants.entries()).map(([id, p]) => [
     id,
@@ -53,13 +57,8 @@ function broadcastParticipants(roomId: string) {
   broadcastSSE(roomId, { type: "room:participants", participants: list });
 }
 
-function scheduleDestruction(roomId: string, room: Room) {
-  setTimeout(() => { rooms.delete(roomId); }, GRACE_PERIOD_MS);
-}
-
 function leaveRoom(clientId: string, roomId: string) {
-  if (!roomId) return;
-  const room = rooms.get(roomId);
+  const room = store.get(roomId);
   if (!room) return;
   const entry = room.participants.get(clientId);
   if (!entry) return;
@@ -75,14 +74,13 @@ function leaveRoom(clientId: string, roomId: string) {
     }
   } else if (room.participants.size === 0) {
     room.hostId = null;
-    scheduleDestruction(roomId, room);
   }
 
   broadcastParticipants(roomId);
   broadcastSSE(roomId, { type: "room:system", text: `${entry.name} left the room` });
 }
 
-function handleMessage(clientId: string | null, msg: any) {
+function handleMessage(clientId: string | null, msg: any, source: string) {
   const { type } = msg;
 
   if (type === "room:join") {
@@ -97,70 +95,9 @@ function handleMessage(clientId: string | null, msg: any) {
     broadcastSSE(roomId, { type: "room:system", text: `${name} joined the room` });
   }
 
-  if (type === "presence:update") {
-    for (const [rid, room] of rooms) {
-      const p = room.participants.get(clientId || "");
-      if (p) {
-        Object.assign(p, { mic: msg.mic, camera: msg.camera });
-        broadcastParticipants(rid);
-        break;
-      }
-    }
-  }
-
-  if (type === "admin:kick") {
-    const { targetId } = msg;
-    for (const [rid, room] of rooms) {
-      if (room.hostId !== clientId) continue;
-      const target = room.participants.get(targetId);
-      if (!target || target.isHost) continue;
-      room.participants.delete(targetId);
-      broadcastParticipants(rid);
-      broadcastSSE(rid, { type: "room:system", text: `${target.name} was removed by the host.` });
-      if (room.participants.size === 0) { room.hostId = null; scheduleDestruction(rid, room); }
-      break;
-    }
-  }
-
-  if (type === "admin:transfer") {
-    const { targetId } = msg;
-    for (const [rid, room] of rooms) {
-      if (room.hostId !== clientId) continue;
-      const target = room.participants.get(targetId);
-      if (!target) continue;
-      const oldHost = room.hostId ? room.participants.get(room.hostId) : undefined;
-      if (oldHost) oldHost.isHost = false;
-      target.isHost = true;
-      room.hostId = targetId;
-      broadcastParticipants(rid);
-      broadcastSSE(rid, { type: "room:host", hostId: targetId });
-      broadcastSSE(rid, { type: "room:system", text: `${target.name} is now the host.` });
-      break;
-    }
-  }
-
-  if (type === "clipboard:share") {
-    const { roomId, name, code, language } = msg;
-    broadcastSSE(roomId, { type: "clipboard:new", name, code, language, timestamp: Date.now() });
-  }
-
   if (type === "chat:message") {
     const { roomId, name, text } = msg;
     broadcastSSE(roomId, { type: "chat:new", name, text, timestamp: Date.now() });
-  }
-
-  if (type === "cursor:move") {
-    const { roomId, name, line, file } = msg;
-    broadcastSSE(roomId, { type: "cursor:update", name, line, file });
-  }
-
-  if (type === "room:leave" && clientId) {
-    for (const [rid, room] of rooms) {
-      if (room.participants.has(clientId)) {
-        leaveRoom(clientId, rid);
-        break;
-      }
-    }
   }
 }
 
@@ -177,12 +114,8 @@ export async function GET(request: Request) {
       const client: SseClient = { controller, clientId };
       room.sseClients.push(client);
 
-      // Send current participant list immediately
-      const list = Array.from(room.participants.entries()).map(([id, p]) => [
-        id,
-        { name: p.name, mic: p.mic, camera: p.camera, isHost: p.isHost },
-      ]);
-      sseSend(client, { type: "room:participants", participants: list });
+      sseSend(client, { type: "room:participants", participants: [] });
+      sseSend(client, { type: "debug", instanceId, roomId, clientId });
 
       const keepAlive = setInterval(() => {
         sseSend(client, { type: "ping" });
@@ -205,10 +138,23 @@ export async function GET(request: Request) {
   });
 }
 
-// --- POST: Client sends a message (relayed to all SSE streams) ---------
+// --- POST: Client sends a message -------------------------------------
 export async function POST(request: Request) {
   const msg = await request.json();
   const clientId = (msg as any).clientId || null;
-  handleMessage(clientId, msg);
-  return new Response("ok");
+
+  // Debug: check if SSE clients exist in this isolate
+  const roomId = (msg as any).roomId || "";
+  const room = store.get(roomId);
+  const sseCount = room?.sseClients?.length || 0;
+
+  handleMessage(clientId, msg, instanceId);
+
+  return new Response(JSON.stringify({
+    ok: true,
+    instanceId,
+    sseClientsInThisIsolate: sseCount,
+  }), {
+    headers: { "Content-Type": "application/json" },
+  });
 }
