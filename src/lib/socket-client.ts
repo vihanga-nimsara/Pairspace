@@ -40,10 +40,13 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
   const [kicked, setKicked] = useState(false);
   const esRef = useRef<EventSource | null>(null);
 
+  const cidRef = useRef("");
+
   useEffect(() => {
     if (!name) return;
 
     const cid = getClientId();
+    cidRef.current = cid;
     const es = new EventSource(`/api/ws?roomId=${roomId}&clientId=${cid}&name=${encodeURIComponent(name)}&isHost=${isHost}`);
     esRef.current = es;
 
@@ -118,6 +121,16 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
     }).catch(() => {});
   }, []);
 
+  const leaveRoom = useCallback(() => {
+    const cid = cidRef.current;
+    if (!cid) return;
+    fetch("/api/ws", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "room:leave", roomId, clientId: cid }),
+    }).catch(() => {});
+  }, [roomId]);
+
   return {
     participants,
     messages,
@@ -129,5 +142,6 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
     addAiMessage,
     kickParticipant,
     transferHost,
+    leaveRoom,
   };
 }

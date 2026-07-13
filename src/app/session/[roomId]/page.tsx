@@ -189,6 +189,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
     addAiMessage,
     kickParticipant,
     transferHost,
+    leaveRoom,
   } = useRoomSocket(roomId, name, isHost);
 
   const myEntry = participants.find((p) => p.name === name);
@@ -352,7 +353,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
           </span>
           <button
             className="btn-danger"
-            onClick={() => router.push("/")}
+            onClick={() => { leaveRoom(); router.push("/"); }}
             style={{
               background: "transparent",
               color: "var(--red-leave)",
@@ -465,7 +466,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
                     </button>
                     <button
                       className="btn-danger"
-                      onClick={() => router.push("/")}
+                      onClick={() => { leaveRoom(); router.push("/"); }}
                       style={{
                         width: "100%",
                         background: "transparent",

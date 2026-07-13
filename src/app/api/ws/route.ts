@@ -188,6 +188,19 @@ async function handleMessage(clientId: string | null, msg: any) {
     }
   }
 
+  if (type === "room:leave") {
+    const { roomId, clientId } = msg;
+    if (clientId) {
+      const data = await getParticipant(roomId, clientId);
+      await removeParticipant(roomId, clientId);
+      const count = await getParticipantCount(roomId);
+      if (count === 0) await setHost(roomId, null);
+      if (data) {
+        await addMessage(roomId, { type: "room:system", text: `${data.name} left the room` });
+      }
+    }
+  }
+
   if (type === "admin:transfer") {
     const { roomId, targetId } = msg;
     await setHost(roomId, targetId);
