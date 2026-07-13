@@ -236,6 +236,12 @@ export async function GET(request: Request) {
       let list = getParticipants(roomId);
       sseSend(controller, { type: "room:participants", participants: list });
       sseSend(controller, { type: "room:system", text: `debug: hasRedis=${hasRedis}` });
+      (async () => {
+        const testWrite = await redisCmd("SET", "debug:ping", "pong");
+        const testRead = await redisCmd("GET", "debug:ping");
+        sseSend(controller, { type: "room:system", text: `debug: redisWrite=${JSON.stringify(testWrite)} redisRead=${JSON.stringify(testRead)}` });
+        sseSend(controller, { type: "room:system", text: `debug: roomId="${roomId}" clientId="${clientId}"` });
+      })();
       const hid = getHost(roomId);
       if (hid) sseSend(controller, { type: "room:host", hostId: hid });
 
