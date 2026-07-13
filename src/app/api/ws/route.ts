@@ -1,24 +1,38 @@
-import { Redis } from "@upstash/redis";
-
 export const runtime = "edge";
 
-// --- Shared state via Upstash Redis (cross-instance) --------------------
+// ---------------------------------------------------------------------------
+// Shared state via Upstash Redis REST API (cross-instance) — raw fetch to
+// avoid Node.js SDK incompatibility with Edge Runtime.
 // Falls back to in-memory Map if env vars aren't set (local dev).
+// ---------------------------------------------------------------------------
 
-let redis: any = null;
-if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
-  redis = new Redis({
-    url: process.env.UPSTASH_REDIS_REST_URL,
-    token: process.env.UPSTASH_REDIS_REST_TOKEN,
+const UPSTASH_URL = process.env.UPSTASH_REDIS_REST_URL;
+const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
+
+async function redisCmd(command: string, ...args: string[]): Promise<any> {
+  if (!UPSTASH_URL || !UPSTASH_TOKEN) return null;
+  const resp = await fetch(UPSTASH_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${UPSTASH_TOKEN}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify([command, ...args]),
   });
+  if (!resp.ok) return null;
+  const body = await resp.json();
+  return body.result;
 }
 
 const ROOM_PARTICIPANTS = (roomId: string) => `room:${roomId}:participants`;
 const ROOM_HOST = (roomId: string) => `room:${roomId}:host`;
 const ROOM_MESSAGES = (roomId: string) => `room:${roomId}:messages`;
 const ROOM_MSG_COUNTER = (roomId: string) => `room:${roomId}:msgCounter`;
+const KICKED_KEY = (roomId: string, clientId: string) => `room:${roomId}:kicked:${clientId}`;
 
-// In-memory fallback (same-instance only)
+const hasRedis = () => !!(UPSTASH_URL && UPSTASH_TOKEN);
+
+// --- In-memory fallback (same-instance only) --------------------------------
 const memStore = new Map<string, any>();
 
 function memRoom(roomId: string) {
@@ -28,90 +42,96 @@ function memRoom(roomId: string) {
   return memStore.get(roomId);
 }
 
-// --- Participants -------------------------------------------------------
+// --- Participants -----------------------------------------------------------
 async function addParticipant(roomId: string, clientId: string, data: any) {
-  if (redis) {
-    await redis.hset(ROOM_PARTICIPANTS(roomId), { [clientId]: JSON.stringify(data) });
+  if (hasRedis()) {
+    await redisCmd("HSET", ROOM_PARTICIPANTS(roomId), clientId, JSON.stringify(data));
   } else {
     memRoom(roomId).participants.set(clientId, data);
   }
 }
 
 async function removeParticipant(roomId: string, clientId: string) {
-  if (redis) {
-    await redis.hdel(ROOM_PARTICIPANTS(roomId), clientId);
+  if (hasRedis()) {
+    await redisCmd("HDEL", ROOM_PARTICIPANTS(roomId), clientId);
   } else {
     memRoom(roomId).participants.delete(clientId);
   }
 }
 
 async function getParticipants(roomId: string): Promise<[string, any][]> {
-  if (redis) {
-    const raw: Record<string, string> | null = await redis.hgetall(ROOM_PARTICIPANTS(roomId));
-    if (!raw) return [];
-    return Object.entries(raw).map(([id, val]) => [id, JSON.parse(val)]);
+  if (hasRedis()) {
+    const raw = await redisCmd("HGETALL", ROOM_PARTICIPANTS(roomId));
+    if (!raw || typeof raw !== "object") return [];
+    const entries: [string, any][] = [];
+    for (const key of Object.keys(raw)) {
+      try { entries.push([key, JSON.parse(raw[key])]); } catch {}
+    }
+    return entries;
   }
   return Array.from(memRoom(roomId).participants.entries());
 }
 
 async function getParticipantCount(roomId: string): Promise<number> {
-  if (redis) {
-    return await redis.hlen(ROOM_PARTICIPANTS(roomId));
+  if (hasRedis()) {
+    const count = await redisCmd("HLEN", ROOM_PARTICIPANTS(roomId));
+    return typeof count === "number" ? count : 0;
   }
   return memRoom(roomId).participants.size;
 }
 
 async function getParticipant(roomId: string, clientId: string): Promise<any | null> {
-  if (redis) {
-    const raw = await redis.hget(ROOM_PARTICIPANTS(roomId), clientId);
-    return raw ? JSON.parse(raw as string) : null;
+  if (hasRedis()) {
+    const raw = await redisCmd("HGET", ROOM_PARTICIPANTS(roomId), clientId);
+    if (!raw || typeof raw !== "string") return null;
+    try { return JSON.parse(raw); } catch { return null; }
   }
   return memRoom(roomId).participants.get(clientId) ?? null;
 }
 
-// --- Host ---------------------------------------------------------------
+// --- Host -------------------------------------------------------------------
 async function setHost(roomId: string, hostId: string | null) {
-  if (redis) {
-    if (hostId) await redis.set(ROOM_HOST(roomId), hostId);
-    else await redis.del(ROOM_HOST(roomId));
+  if (hasRedis()) {
+    if (hostId) await redisCmd("SET", ROOM_HOST(roomId), hostId);
+    else await redisCmd("DEL", ROOM_HOST(roomId));
   } else {
     memRoom(roomId).hostId = hostId;
   }
 }
 
 async function getHost(roomId: string): Promise<string | null> {
-  if (redis) {
-    return await redis.get(ROOM_HOST(roomId));
+  if (hasRedis()) {
+    const raw = await redisCmd("GET", ROOM_HOST(roomId));
+    return typeof raw === "string" ? raw : null;
   }
   return memRoom(roomId).hostId;
 }
 
-// --- Kicked set ---------------------------------------------------------
-const KICKED = (roomId: string, clientId: string) => `room:${roomId}:kicked:${clientId}`;
+// --- Kicked set -------------------------------------------------------------
 const memKicked = new Set<string>();
 
 async function setKicked(roomId: string, targetId: string) {
-  if (redis) {
-    await redis.set(KICKED(roomId, targetId), "1", { ex: 60 });
+  if (hasRedis()) {
+    await redisCmd("SETEX", KICKED_KEY(roomId, targetId), "60", "1");
   } else {
     memKicked.add(`${roomId}:${targetId}`);
   }
 }
 
 async function isKicked(roomId: string, targetId: string): Promise<boolean> {
-  if (redis) {
-    return !!(await redis.get(KICKED(roomId, targetId)));
+  if (hasRedis()) {
+    return !!(await redisCmd("GET", KICKED_KEY(roomId, targetId)));
   }
   return memKicked.has(`${roomId}:${targetId}`);
 }
 
-// --- Messages -----------------------------------------------------------
+// --- Messages ---------------------------------------------------------------
 async function addMessage(roomId: string, msg: any) {
-  if (redis) {
-    const id = await redis.incr(ROOM_MSG_COUNTER(roomId));
-    msg.id = id;
-    await redis.lpush(ROOM_MESSAGES(roomId), JSON.stringify(msg));
-    await redis.ltrim(ROOM_MESSAGES(roomId), 0, 199);
+  if (hasRedis()) {
+    const id = await redisCmd("INCR", ROOM_MSG_COUNTER(roomId));
+    msg.id = typeof id === "number" ? id : Date.now();
+    await redisCmd("LPUSH", ROOM_MESSAGES(roomId), JSON.stringify(msg));
+    await redisCmd("LTRIM", ROOM_MESSAGES(roomId), "0", "199");
   } else {
     const room = memRoom(roomId);
     room.msgCounter++;
@@ -122,26 +142,19 @@ async function addMessage(roomId: string, msg: any) {
 }
 
 async function getNewMessages(roomId: string, sinceId = 0): Promise<any[]> {
-  if (redis) {
-    const raw = await redis.lrange(ROOM_MESSAGES(roomId), 0, -1);
-    if (!raw || raw.length === 0) return [];
+  if (hasRedis()) {
+    const raw = await redisCmd("LRANGE", ROOM_MESSAGES(roomId), "0", "-1");
+    if (!Array.isArray(raw) || raw.length === 0) return [];
     return raw
-      .map((m: string) => JSON.parse(m))
-      .filter((m: any) => m.id > sinceId)
+      .map((m: string) => { try { return JSON.parse(m); } catch { return null; } })
+      .filter((m: any) => m && m.id > sinceId)
       .reverse();
   }
   const room = memRoom(roomId);
   return room.messages.filter((m: any) => m.id > sinceId).reverse();
 }
 
-// --- SSE helpers --------------------------------------------------------
-function sseSend(controller: ReadableStreamDefaultController, data: unknown) {
-  try {
-    controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(data)}\n\n`));
-  } catch {}
-}
-
-// --- Message handler ----------------------------------------------------
+// --- Message handler --------------------------------------------------------
 async function handleMessage(clientId: string | null, msg: any) {
   const { type } = msg;
 
@@ -168,7 +181,6 @@ async function handleMessage(clientId: string | null, msg: any) {
   if (type === "admin:kick") {
     const { roomId, targetId } = msg;
     await setKicked(roomId, targetId);
-    // Remove the kicked participant
     const kickedData = await getParticipant(roomId, targetId);
     await removeParticipant(roomId, targetId);
     if (kickedData) {
@@ -179,7 +191,6 @@ async function handleMessage(clientId: string | null, msg: any) {
   if (type === "admin:transfer") {
     const { roomId, targetId } = msg;
     await setHost(roomId, targetId);
-    // Update participants to reflect new host
     const participants = await getParticipants(roomId);
     for (const [id, data] of participants) {
       await addParticipant(roomId, id, { ...data, isHost: id === targetId });
@@ -188,7 +199,14 @@ async function handleMessage(clientId: string | null, msg: any) {
   }
 }
 
-// --- GET: SSE stream ----------------------------------------------------
+// --- SSE helpers ------------------------------------------------------------
+function sseSend(controller: ReadableStreamDefaultController, data: unknown) {
+  try {
+    controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(data)}\n\n`));
+  } catch {}
+}
+
+// --- GET: SSE stream --------------------------------------------------------
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const roomId = searchParams.get("roomId") || "unknown";
@@ -196,7 +214,6 @@ export async function GET(request: Request) {
   const name = searchParams.get("name");
   const isHost = searchParams.get("isHost") === "true";
 
-  // Process room:join immediately
   if (name) {
     await handleMessage(clientId, { type: "room:join", roomId, name, isHost });
   }
@@ -205,14 +222,12 @@ export async function GET(request: Request) {
 
   const stream = new ReadableStream({
     async start(controller) {
-      // Push current participant list
       const list = await getParticipants(roomId);
       sseSend(controller, { type: "room:participants", participants: list });
 
       const hostId = await getHost(roomId);
       if (hostId) sseSend(controller, { type: "room:host", hostId });
 
-      // Poll Redis every 1.5s for new messages
       const poller = setInterval(async () => {
         try {
           const newMsgs = await getNewMessages(roomId, lastMsgId);
@@ -223,10 +238,10 @@ export async function GET(request: Request) {
               sseSend(controller, m);
             }
           }
-          // Refresh participant list
+
           const list = await getParticipants(roomId);
           sseSend(controller, { type: "room:participants", participants: list });
-          // Check if this client was kicked
+
           if (await isKicked(roomId, clientId)) {
             sseSend(controller, { type: "room:kicked" });
           }
@@ -260,7 +275,7 @@ export async function GET(request: Request) {
   });
 }
 
-// --- POST: receive messages from client --------------------------------
+// --- POST: receive messages from client -------------------------------------
 export async function POST(request: Request) {
   const msg = await request.json();
   const clientId = (msg as any).clientId || null;
