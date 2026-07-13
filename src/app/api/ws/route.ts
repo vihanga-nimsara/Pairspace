@@ -22,7 +22,16 @@ const ROOM_MSG_COUNTER = (r: string) => `rc:${r}`;
 const KICKED_KEY = (r: string, c: string) => `rk:${r}:${c}`;
 const PRESENCE_KEY = (r: string, c: string) => `rp:${r}:${c}`;
 
-const hasRedis = () => !!(UPSTASH_URL && UPSTASH_TOKEN);
+// Redis connectivity test — cached per Edge instance
+let _useRedis: boolean | null = null;
+
+async function useRedis(): Promise<boolean> {
+  if (_useRedis !== null) return _useRedis;
+  if (!UPSTASH_URL || !UPSTASH_TOKEN) { _useRedis = false; return false; }
+  const pong = await redisCmd("PING");
+  _useRedis = pong === "PONG";
+  return _useRedis;
+}
 
 const memStore = new Map<string, any>();
 function memRoom(roomId: string) {
@@ -32,7 +41,7 @@ function memRoom(roomId: string) {
 
 // --- Presence heartbeat (15s TTL, auto-cleans stale clients) ---------------
 async function refreshPresence(roomId: string, clientId: string) {
-  if (hasRedis()) {
+  if (await useRedis()) {
     await redisCmd("SETEX", PRESENCE_KEY(roomId, clientId), "15", "1");
   } else {
     memRoom(roomId).participants.get(clientId)!.lastSeen = Date.now();
@@ -41,7 +50,7 @@ async function refreshPresence(roomId: string, clientId: string) {
 
 // --- Participants -----------------------------------------------------------
 async function addParticipant(roomId: string, clientId: string, data: any) {
-  if (hasRedis()) {
+  if (await useRedis()) {
     await redisCmd("HSET", ROOM_PARTICIPANTS(roomId), clientId, JSON.stringify(data));
     await redisCmd("SETEX", PRESENCE_KEY(roomId, clientId), "15", "1");
   } else {
@@ -51,7 +60,7 @@ async function addParticipant(roomId: string, clientId: string, data: any) {
 }
 
 async function removeParticipant(roomId: string, clientId: string) {
-  if (hasRedis()) {
+  if (await useRedis()) {
     await redisCmd("HDEL", ROOM_PARTICIPANTS(roomId), clientId);
     await redisCmd("DEL", PRESENCE_KEY(roomId, clientId));
   } else {
@@ -60,7 +69,7 @@ async function removeParticipant(roomId: string, clientId: string) {
 }
 
 async function getParticipants(roomId: string): Promise<[string, any][]> {
-  if (hasRedis()) {
+  if (await useRedis()) {
     const raw = await redisCmd("HGETALL", ROOM_PARTICIPANTS(roomId));
     if (!raw || typeof raw !== "object") return [];
     const entries: [string, any][] = [];
@@ -95,7 +104,7 @@ async function getParticipants(roomId: string): Promise<[string, any][]> {
 }
 
 async function getParticipantCount(roomId: string): Promise<number> {
-  if (hasRedis()) {
+  if (await useRedis()) {
     const list = await getParticipants(roomId);
     return list.length;
   }
@@ -103,7 +112,7 @@ async function getParticipantCount(roomId: string): Promise<number> {
 }
 
 async function getParticipant(roomId: string, clientId: string): Promise<any | null> {
-  if (hasRedis()) {
+  if (await useRedis()) {
     const raw = await redisCmd("HGET", ROOM_PARTICIPANTS(roomId), clientId);
     if (!raw || typeof raw !== "string") return null;
     try { return JSON.parse(raw); } catch { return null; }
@@ -113,7 +122,7 @@ async function getParticipant(roomId: string, clientId: string): Promise<any | n
 
 // --- Host -------------------------------------------------------------------
 async function setHost(roomId: string, hostId: string | null) {
-  if (hasRedis()) {
+  if (await useRedis()) {
     if (hostId) await redisCmd("SET", ROOM_HOST(roomId), hostId);
     else await redisCmd("DEL", ROOM_HOST(roomId));
   } else {
@@ -122,7 +131,7 @@ async function setHost(roomId: string, hostId: string | null) {
 }
 
 async function getHost(roomId: string): Promise<string | null> {
-  if (hasRedis()) {
+  if (await useRedis()) {
     const raw = await redisCmd("GET", ROOM_HOST(roomId));
     return typeof raw === "string" ? raw : null;
   }
@@ -132,17 +141,17 @@ async function getHost(roomId: string): Promise<string | null> {
 // --- Kicked set -------------------------------------------------------------
 const memKicked = new Set<string>();
 async function setKicked(roomId: string, targetId: string) {
-  if (hasRedis()) await redisCmd("SETEX", KICKED_KEY(roomId, targetId), "60", "1");
+  if (await useRedis()) await redisCmd("SETEX", KICKED_KEY(roomId, targetId), "60", "1");
   else memKicked.add(`${roomId}:${targetId}`);
 }
 async function isKicked(roomId: string, targetId: string): Promise<boolean> {
-  if (hasRedis()) return !!(await redisCmd("GET", KICKED_KEY(roomId, targetId)));
+  if (await useRedis()) return !!(await redisCmd("GET", KICKED_KEY(roomId, targetId)));
   return memKicked.has(`${roomId}:${targetId}`);
 }
 
 // --- Messages ---------------------------------------------------------------
 async function addMessage(roomId: string, msg: any) {
-  if (hasRedis()) {
+  if (await useRedis()) {
     const id = await redisCmd("INCR", ROOM_MSG_COUNTER(roomId));
     msg.id = typeof id === "number" ? id : Date.now();
     await redisCmd("LPUSH", ROOM_MESSAGES(roomId), JSON.stringify(msg));
@@ -157,7 +166,7 @@ async function addMessage(roomId: string, msg: any) {
 }
 
 async function getNewMessages(roomId: string, sinceId = 0): Promise<any[]> {
-  if (hasRedis()) {
+  if (await useRedis()) {
     const raw = await redisCmd("LRANGE", ROOM_MESSAGES(roomId), "0", "-1");
     if (!Array.isArray(raw) || raw.length === 0) return [];
     return raw.map((m: string) => { try { return JSON.parse(m); } catch { return null; } }).filter((m: any) => m && m.id > sinceId).reverse();
