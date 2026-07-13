@@ -1,23 +1,22 @@
 export const runtime = "edge";
 
-declare class WebSocketPair {
-  [index: number]: WebSocket;
-  0: WebSocket;
-  1: WebSocket;
-}
-
+// --- In-memory room state (per Edge instance — works for hobby-scale) ---
 interface Participant {
-  ws: WebSocket;
   name: string;
   mic: boolean;
   camera: boolean;
   isHost: boolean;
 }
 
+interface SseClient {
+  controller: ReadableStreamDefaultController;
+  clientId: string;
+}
+
 interface Room {
   participants: Map<string, Participant>;
   hostId: string | null;
-  timeoutId: ReturnType<typeof setTimeout> | null;
+  sseClients: SseClient[];
 }
 
 const rooms = new Map<string, Room>();
@@ -25,19 +24,22 @@ const GRACE_PERIOD_MS = 4 * 60 * 1000;
 
 function getRoom(roomId: string): Room {
   if (!rooms.has(roomId)) {
-    rooms.set(roomId, { participants: new Map(), hostId: null, timeoutId: null });
+    rooms.set(roomId, { participants: new Map(), hostId: null, sseClients: [] });
   }
   return rooms.get(roomId)!;
 }
 
-function broadcast(roomId: string, message: unknown, excludeId?: string) {
+function sseSend(client: SseClient, data: unknown) {
+  try {
+    client.controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(data)}\n\n`));
+  } catch { /* closed */ }
+}
+
+function broadcastSSE(roomId: string, data: unknown, excludeClientId?: string) {
   const room = rooms.get(roomId);
   if (!room) return;
-  const data = JSON.stringify(message);
-  room.participants.forEach((p, id) => {
-    if (id !== excludeId) {
-      try { p.ws.send(data); } catch { /* connection dropped */ }
-    }
+  room.sseClients.forEach((c) => {
+    if (c.clientId !== excludeClientId) sseSend(c, data);
   });
 }
 
@@ -48,29 +50,28 @@ function broadcastParticipants(roomId: string) {
     id,
     { name: p.name, mic: p.mic, camera: p.camera, isHost: p.isHost },
   ]);
-  broadcast(roomId, { type: "room:participants", participants: list });
+  broadcastSSE(roomId, { type: "room:participants", participants: list });
 }
 
 function scheduleDestruction(roomId: string, room: Room) {
-  room.timeoutId = setTimeout(() => {
-    rooms.delete(roomId);
-  }, GRACE_PERIOD_MS);
+  setTimeout(() => { rooms.delete(roomId); }, GRACE_PERIOD_MS);
 }
 
-function leaveRoom(socketId: string, roomId: string) {
+function leaveRoom(clientId: string, roomId: string) {
   if (!roomId) return;
   const room = rooms.get(roomId);
   if (!room) return;
-  const entry = room.participants.get(socketId);
-  room.participants.delete(socketId);
+  const entry = room.participants.get(clientId);
+  if (!entry) return;
+  room.participants.delete(clientId);
 
-  if (room.hostId === socketId && room.participants.size > 0) {
+  if (room.hostId === clientId && room.participants.size > 0) {
     const nextHost = room.participants.entries().next().value;
     if (nextHost) {
       nextHost[1].isHost = true;
       room.hostId = nextHost[0];
-      broadcast(roomId, { type: "room:host", hostId: nextHost[0] });
-      broadcast(roomId, { type: "room:system", text: `${nextHost[1].name} is now the host.` });
+      broadcastSSE(roomId, { type: "room:host", hostId: nextHost[0] });
+      broadcastSSE(roomId, { type: "room:system", text: `${nextHost[1].name} is now the host.` });
     }
   } else if (room.participants.size === 0) {
     room.hostId = null;
@@ -78,41 +79,27 @@ function leaveRoom(socketId: string, roomId: string) {
   }
 
   broadcastParticipants(roomId);
-  if (entry) {
-    broadcast(roomId, { type: "room:system", text: `${entry.name} left the room` });
-  }
+  broadcastSSE(roomId, { type: "room:system", text: `${entry.name} left the room` });
 }
 
-function handleMessage(ws: WebSocket, socketId: string, raw: string) {
-  let msg: any;
-  try { msg = JSON.parse(raw); } catch { return; }
+function handleMessage(clientId: string | null, msg: any) {
   const { type } = msg;
 
   if (type === "room:join") {
     const { roomId, name, isHost } = msg;
     const room = getRoom(roomId);
-
-    if (room.timeoutId) {
-      clearTimeout(room.timeoutId);
-      room.timeoutId = null;
-    }
-
+    const cid = clientId || name + Date.now();
     const isHostJoined = isHost === true || room.participants.size === 0;
-    room.participants.set(socketId, { ws, name, mic: true, camera: true, isHost: isHostJoined });
-    if (isHostJoined) room.hostId = socketId;
-
+    room.participants.set(cid, { name, mic: true, camera: true, isHost: isHostJoined });
+    if (isHostJoined) room.hostId = cid;
     broadcastParticipants(roomId);
-    ws.send(JSON.stringify({ type: "room:host", hostId: room.hostId }));
-    broadcast(roomId, { type: "room:system", text: `${name} joined the room` }, socketId);
-  }
-
-  if (type === "room:leave") {
-    // handled via close
+    broadcastSSE(roomId, { type: "room:host", hostId: room.hostId });
+    broadcastSSE(roomId, { type: "room:system", text: `${name} joined the room` });
   }
 
   if (type === "presence:update") {
     for (const [rid, room] of rooms) {
-      const p = room.participants.get(socketId);
+      const p = room.participants.get(clientId || "");
       if (p) {
         Object.assign(p, { mic: msg.mic, camera: msg.camera });
         broadcastParticipants(rid);
@@ -124,18 +111,13 @@ function handleMessage(ws: WebSocket, socketId: string, raw: string) {
   if (type === "admin:kick") {
     const { targetId } = msg;
     for (const [rid, room] of rooms) {
-      const actor = room.participants.get(socketId);
-      if (!actor || room.hostId !== socketId) continue;
+      if (room.hostId !== clientId) continue;
       const target = room.participants.get(targetId);
       if (!target || target.isHost) continue;
-      try { target.ws.send(JSON.stringify({ type: "room:kicked" })); } catch {}
       room.participants.delete(targetId);
       broadcastParticipants(rid);
-      broadcast(rid, { type: "room:system", text: `${target.name} was removed by the host.` });
-      if (room.participants.size === 0) {
-        room.hostId = null;
-        scheduleDestruction(rid, room);
-      }
+      broadcastSSE(rid, { type: "room:system", text: `${target.name} was removed by the host.` });
+      if (room.participants.size === 0) { room.hostId = null; scheduleDestruction(rid, room); }
       break;
     }
   }
@@ -143,90 +125,90 @@ function handleMessage(ws: WebSocket, socketId: string, raw: string) {
   if (type === "admin:transfer") {
     const { targetId } = msg;
     for (const [rid, room] of rooms) {
-      if (room.hostId !== socketId) continue;
+      if (room.hostId !== clientId) continue;
       const target = room.participants.get(targetId);
       if (!target) continue;
-      const oldHost = room.participants.get(room.hostId);
+      const oldHost = room.hostId ? room.participants.get(room.hostId) : undefined;
       if (oldHost) oldHost.isHost = false;
       target.isHost = true;
       room.hostId = targetId;
       broadcastParticipants(rid);
-      broadcast(rid, { type: "room:host", hostId: targetId });
-      broadcast(rid, { type: "room:system", text: `${target.name} is now the host.` });
+      broadcastSSE(rid, { type: "room:host", hostId: targetId });
+      broadcastSSE(rid, { type: "room:system", text: `${target.name} is now the host.` });
       break;
     }
   }
 
   if (type === "clipboard:share") {
     const { roomId, name, code, language } = msg;
-    broadcast(roomId, { type: "clipboard:new", name, code, language, timestamp: Date.now() }, socketId);
+    broadcastSSE(roomId, { type: "clipboard:new", name, code, language, timestamp: Date.now() });
   }
 
   if (type === "chat:message") {
     const { roomId, name, text } = msg;
-    broadcast(roomId, { type: "chat:new", name, text, timestamp: Date.now() }, socketId);
+    broadcastSSE(roomId, { type: "chat:new", name, text, timestamp: Date.now() });
   }
 
   if (type === "cursor:move") {
     const { roomId, name, line, file } = msg;
-    broadcast(roomId, { type: "cursor:update", name, line, file }, socketId);
+    broadcastSSE(roomId, { type: "cursor:update", name, line, file });
   }
 
-  if (type === "webrtc:signal") {
-    const { roomId, targetId, signal } = msg;
-    const room = rooms.get(roomId);
-    if (!room) return;
-    const target = room.participants.get(targetId);
-    if (target) {
-      try { target.ws.send(JSON.stringify({ type: "webrtc:signal", from: socketId, signal })); } catch {}
+  if (type === "room:leave" && clientId) {
+    for (const [rid, room] of rooms) {
+      if (room.participants.has(clientId)) {
+        leaveRoom(clientId, rid);
+        break;
+      }
     }
   }
 }
 
+// --- GET: SSE stream for receiving events ------------------------------
 export async function GET(request: Request) {
-  const headers = Object.fromEntries(request.headers.entries());
+  const { searchParams } = new URL(request.url);
+  const roomId = searchParams.get("roomId") || "unknown";
+  const clientId = searchParams.get("clientId") || crypto.randomUUID();
 
-  // If this is a WebSocket upgrade, Vercel handles it at the infrastructure
-  // level and passes the WebSocket to the function. Try WebSocketPair first.
-  try {
-    const pair = new WebSocketPair();
-    const [client, server] = Object.values(pair);
+  const room = getRoom(roomId);
 
-    const socketId = crypto.randomUUID();
+  const stream = new ReadableStream({
+    start(controller) {
+      const client: SseClient = { controller, clientId };
+      room.sseClients.push(client);
 
-    server.accept();
+      // Send current participant list immediately
+      const list = Array.from(room.participants.entries()).map(([id, p]) => [
+        id,
+        { name: p.name, mic: p.mic, camera: p.camera, isHost: p.isHost },
+      ]);
+      sseSend(client, { type: "room:participants", participants: list });
 
-    server.addEventListener("message", (event: MessageEvent) => {
-      handleMessage(server, socketId, event.data as string);
-    });
+      const keepAlive = setInterval(() => {
+        sseSend(client, { type: "ping" });
+      }, 15000);
 
-    server.addEventListener("close", () => {
-      for (const [rid, room] of rooms) {
-        if (room.participants.has(socketId)) {
-          leaveRoom(socketId, rid);
-          break;
-        }
-      }
-    });
+      request.signal.addEventListener("abort", () => {
+        room.sseClients = room.sseClients.filter((c) => c.controller !== controller);
+        leaveRoom(clientId, roomId);
+        clearInterval(keepAlive);
+      });
+    },
+  });
 
-    return new Response(null, { status: 101, webSocket: client as any } as any);
-  } catch {
-    // WebSocketPair not available — fall back to SSE for Vercel Hobby
-    const roomId = new URL(request.url).searchParams.get("roomId") || "unknown";
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      Connection: "keep-alive",
+    },
+  });
+}
 
-    const stream = new ReadableStream({
-      start(controller) {
-        const encoder = new TextEncoder();
-        controller.enqueue(encoder.encode(`event: connected\ndata: ${JSON.stringify({ roomId, headers })}\n\n`));
-      },
-    });
-
-    return new Response(stream, {
-      headers: {
-        "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache",
-        Connection: "keep-alive",
-      },
-    });
-  }
+// --- POST: Client sends a message (relayed to all SSE streams) ---------
+export async function POST(request: Request) {
+  const msg = await request.json();
+  const clientId = (msg as any).clientId || null;
+  handleMessage(clientId, msg);
+  return new Response("ok");
 }

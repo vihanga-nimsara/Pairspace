@@ -16,7 +16,7 @@ export type AiMessage = {
   ai: true;
 };
 
-type WsMessage =
+type SseData =
   | { type: "room:participants"; participants: [string, Omit<Participant, "socketId">][] }
   | { type: "room:host"; hostId: string }
   | { type: "room:system"; text: string }
@@ -24,82 +24,87 @@ type WsMessage =
   | { type: "chat:new"; name: string; text: string; timestamp: number }
   | { type: "clipboard:new"; name: string; code: string; language?: string; timestamp: number }
   | { type: "cursor:update"; name: string; line: number; file: string }
-  | { type: "webrtc:signal"; from: string; signal: any };
+  | { type: "ping" };
 
-function getWsUrl() {
-  if (typeof window === "undefined") return "";
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${protocol}//${window.location.host}/api/ws`;
+let clientId = "";
+function getClientId() {
+  if (!clientId) clientId = crypto.randomUUID();
+  return clientId;
+}
+
+function post(msg: Record<string, unknown>) {
+  fetch("/api/ws", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(msg),
+  }).catch(() => {});
 }
 
 export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
-  const wsRef = useRef<WebSocket | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [messages, setMessages] = useState<(ChatMessage | SystemMessage | AiMessage)[]>([]);
   const [clipboardFeed, setClipboardFeed] = useState<ClipboardShare[]>([]);
   const [hostId, setHostId] = useState<string | null>(null);
   const [kicked, setKicked] = useState(false);
+  const joinedRef = useRef(false);
 
   useEffect(() => {
     if (!name) return;
 
-    function connect() {
-      const ws = new WebSocket(getWsUrl());
-      wsRef.current = ws;
+    const cid = getClientId();
 
-      ws.addEventListener("open", () => {
-        ws.send(JSON.stringify({ type: "room:join", roomId, name, isHost }));
-      });
+    // Connect SSE stream
+    const es = new EventSource(`/api/ws?roomId=${roomId}&clientId=${cid}`);
 
-      ws.addEventListener("message", (event) => {
-        let msg: WsMessage;
-        try { msg = JSON.parse(event.data); } catch { return; }
+    es.addEventListener("message", (event) => {
+      let data: SseData;
+      try { data = JSON.parse(event.data); } catch { return; }
 
-        switch (msg.type) {
-          case "room:participants":
-            setParticipants(msg.participants.map(([socketId, p]) => ({ socketId, ...p })));
-            break;
-          case "room:host":
-            setHostId(msg.hostId);
-            break;
-          case "room:system":
-            setMessages((prev) => [...prev, { text: msg.text, timestamp: Date.now(), system: true }]);
-            break;
-          case "room:kicked":
-            setKicked(true);
-            ws.close();
-            break;
-          case "chat:new":
-            setMessages((prev) => [...prev, msg]);
-            break;
-          case "clipboard:new":
-            setClipboardFeed((prev) => [msg, ...prev]);
-            break;
-        }
-      });
+      if (data.type === "ping") return;
 
-      ws.addEventListener("close", () => {
-        // reconnect after 2s
-        setTimeout(connect, 2000);
-      });
-    }
+      switch (data.type) {
+        case "room:participants":
+          setParticipants(data.participants.map(([socketId, p]) => ({ socketId, ...p })));
+          break;
+        case "room:host":
+          setHostId(data.hostId);
+          break;
+        case "room:system":
+          setMessages((prev) => [...prev, { text: data.text, timestamp: Date.now(), system: true }]);
+          break;
+        case "room:kicked":
+          setKicked(true);
+          es.close();
+          break;
+        case "chat:new":
+          setMessages((prev) => [...prev, data]);
+          break;
+        case "clipboard:new":
+          setClipboardFeed((prev) => [data, ...prev]);
+          break;
+      }
+    });
 
-    connect();
+    es.addEventListener("open", () => {
+      // Send room:join once connected
+      if (!joinedRef.current) {
+        joinedRef.current = true;
+        post({ type: "room:join", roomId, name, isHost, clientId: cid });
+      }
+    });
 
     return () => {
-      if (wsRef.current) {
-        wsRef.current.send(JSON.stringify({ type: "room:leave" }));
-        wsRef.current.close();
-      }
+      post({ type: "room:leave", clientId: cid });
+      es.close();
     };
   }, [roomId, name, isHost]);
 
   const sendMessage = useCallback((text: string) => {
-    wsRef.current?.send(JSON.stringify({ type: "chat:message", roomId, name, text }));
+    post({ type: "chat:message", roomId, name, text, clientId: getClientId() });
   }, [roomId, name]);
 
   const shareClipboard = useCallback((code: string, language?: string) => {
-    wsRef.current?.send(JSON.stringify({ type: "clipboard:share", roomId, name, code, language }));
+    post({ type: "clipboard:share", roomId, name, code, language, clientId: getClientId() });
   }, [roomId, name]);
 
   const addAiMessage = useCallback((text: string) => {
@@ -107,11 +112,11 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
   }, []);
 
   const kickParticipant = useCallback((targetId: string) => {
-    wsRef.current?.send(JSON.stringify({ type: "admin:kick", targetId }));
+    post({ type: "admin:kick", targetId, clientId: getClientId() });
   }, []);
 
   const transferHost = useCallback((targetId: string) => {
-    wsRef.current?.send(JSON.stringify({ type: "admin:transfer", targetId }));
+    post({ type: "admin:transfer", targetId, clientId: getClientId() });
   }, []);
 
   return {
