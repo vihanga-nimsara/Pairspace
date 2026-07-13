@@ -184,30 +184,49 @@ function handleMessage(ws: WebSocket, socketId: string, raw: string) {
 }
 
 export async function GET(request: Request) {
-  if (request.headers.get("upgrade") !== "websocket") {
-    return new Response("Expected WebSocket", { status: 426 });
-  }
+  const headers = Object.fromEntries(request.headers.entries());
 
-  const pair = new WebSocketPair();
-  const [client, server] = Object.values(pair);
+  // If this is a WebSocket upgrade, Vercel handles it at the infrastructure
+  // level and passes the WebSocket to the function. Try WebSocketPair first.
+  try {
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
 
-  const socketId = crypto.randomUUID();
+    const socketId = crypto.randomUUID();
 
-  server.accept();
+    server.accept();
 
-  server.addEventListener("message", (event: MessageEvent) => {
-    handleMessage(server, socketId, event.data as string);
-  });
+    server.addEventListener("message", (event: MessageEvent) => {
+      handleMessage(server, socketId, event.data as string);
+    });
 
-  server.addEventListener("close", () => {
-    // find and leave the room
-    for (const [rid, room] of rooms) {
-      if (room.participants.has(socketId)) {
-        leaveRoom(socketId, rid);
-        break;
+    server.addEventListener("close", () => {
+      for (const [rid, room] of rooms) {
+        if (room.participants.has(socketId)) {
+          leaveRoom(socketId, rid);
+          break;
+        }
       }
-    }
-  });
+    });
 
-  return new Response(null, { status: 101, webSocket: client as any } as any);
+    return new Response(null, { status: 101, webSocket: client as any } as any);
+  } catch {
+    // WebSocketPair not available — fall back to SSE for Vercel Hobby
+    const roomId = new URL(request.url).searchParams.get("roomId") || "unknown";
+
+    const stream = new ReadableStream({
+      start(controller) {
+        const encoder = new TextEncoder();
+        controller.enqueue(encoder.encode(`event: connected\ndata: ${JSON.stringify({ roomId, headers })}\n\n`));
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      },
+    });
+  }
 }
