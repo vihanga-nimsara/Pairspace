@@ -42,8 +42,8 @@
   --teal-type: #4ec9b0;
   --red-leave: #c94f4f;
 
-  --font-ui: -apple-system, "Segoe UI", system-ui, sans-serif;
-  --font-mono: "SF Mono", "Cascadia Code", "Consolas", "JetBrains Mono", "Menlo", "Monaco", monospace;
+  --font-ui: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
 }
 
 * {
@@ -53,9 +53,9 @@
 }
 
 body {
-  background: #000;
+  background: #0a0b0d;
   color: var(--text-main);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
 }
 
 ::selection {
@@ -68,19 +68,20 @@ body {
 .ide-shell {
   max-width: 1180px;
   margin: 36px auto;
-  border: 1px solid #000;
+  border: 1px solid #252932;
   border-radius: 6px;
   overflow: hidden;
-  box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.7);
+  background: #121418;
+  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.8);
 }
 
 .titlebar {
-  background: var(--bg-titlebar);
+  background: #1c1f26;
   height: 38px;
   display: flex;
   align-items: center;
   padding: 0 12px;
-  border-bottom: 1px solid #000;
+  border-bottom: 1px solid #252932;
 }
 
 .btn {
@@ -148,3 +149,32 @@ body {
 
 .status-dot.green { background: var(--green-live); }
 .status-dot.red { background: var(--red-leave); }
+
+/* Custom scrollbars — thin, dark, matches IDE panel chrome */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #3c3c3c;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3c3c3c transparent;
+}

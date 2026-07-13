@@ -66,6 +66,102 @@ function ParticipantRow({
   );
 }
 
+function PomodoroTimer() {
+  const WORK = 25 * 60;
+  const BREAK = 5 * 60;
+  const [mode, setMode] = useState<"idle" | "focus" | "paused" | "break">("idle");
+  const [seconds, setSeconds] = useState(WORK);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  function clear() {
+    if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; }
+  }
+
+  function startTimer(duration: number) {
+    clear();
+    intervalRef.current = setInterval(() => {
+      setSeconds((s) => {
+        if (s <= 1) {
+          clear();
+          if (mode === "focus") {
+            setMode("break");
+            setSeconds(BREAK);
+            startTimer(BREAK);
+            return BREAK;
+          }
+          return 0;
+        }
+        return s - 1;
+      });
+    }, 1000);
+  }
+
+  function handleStart() {
+    setMode("focus");
+    setSeconds(WORK);
+    startTimer(WORK);
+  }
+
+  function handlePause() {
+    clear();
+    setMode("paused");
+  }
+
+  function handleResume() {
+    setMode(mode === "paused" ? "focus" : "break");
+    startTimer(seconds);
+  }
+
+  function handleReset() {
+    clear();
+    setMode("idle");
+    setSeconds(WORK);
+  }
+
+  const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  const running = mode === "focus" || mode === "break";
+  const isIdle = mode === "idle";
+  const isPaused = mode === "paused";
+  const isBreak = mode === "break";
+  const label = isBreak
+    ? `☕ break.sh // ${fmt(seconds)}`
+    : isIdle
+      ? `🍅 pomodoro.sh // WORK_SESSION: 25:00`
+      : `🧠 focus.exe // ${fmt(seconds)}`;
+
+  useEffect(() => {
+    return () => clear();
+  }, []);
+
+  return (
+    <span className="font-mono text-xs flex items-center gap-2">
+      <span className={isBreak ? "text-ide-comment" : "text-amber-500"}>
+        [ {label} ]
+      </span>
+      {!running && !isPaused && (
+        <span className="text-gray-500 hover:text-gray-300 cursor-pointer" onClick={handleStart}>
+          [ ▶ Start ]
+        </span>
+      )}
+      {running && (
+        <span className="text-gray-500 hover:text-gray-300 cursor-pointer" onClick={handlePause}>
+          [ ⏸ Pause ]
+        </span>
+      )}
+      {isPaused && (
+        <span className="text-gray-500 hover:text-gray-300 cursor-pointer" onClick={handleResume}>
+          [ ▶ Resume ]
+        </span>
+      )}
+      {!isIdle && (
+        <span className="text-gray-500 hover:text-gray-300 cursor-pointer" onClick={handleReset}>
+          [ 🔄 Reset ]
+        </span>
+      )}
+    </span>
+  );
+}
+
 export default function SessionPage({ params }: { params: { roomId: string } }) {
   const { roomId } = params;
   const router = useRouter();
@@ -103,6 +199,39 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
   const [copied, setCopied] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<ContextMenu | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const [sidebarTab, setSidebarTab] = useState<"peers" | "scratch">("peers");
+  const chatRef = useRef<HTMLDivElement>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [atBottom, setAtBottom] = useState(true);
+  const prevLenRef = useRef(messages.length);
+
+  function isAtBottom(threshold = 20) {
+    const el = chatRef.current;
+    if (!el) return true;
+    return el.scrollHeight - el.scrollTop - el.clientHeight < threshold;
+  }
+
+  function scrollToBottom() {
+    const el = chatRef.current;
+    if (el) { el.scrollTop = el.scrollHeight; }
+  }
+
+  useEffect(() => {
+    if (messages.length > prevLenRef.current) {
+      if (!isAtBottom()) {
+        setUnreadCount((c) => c + messages.length - prevLenRef.current);
+      }
+    }
+    prevLenRef.current = messages.length;
+  }, [messages.length]);
+
+  function handleChatScroll() {
+    const bottom = isAtBottom();
+    setAtBottom(bottom);
+    if (bottom && unreadCount > 0) {
+      setUnreadCount(0);
+    }
+  }
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
@@ -186,7 +315,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
   }
 
   return (
-    <main className="ide-shell" style={{ maxWidth: 1000 }}>
+    <main className="ide-shell" style={{ maxWidth: 1200 }}>
       <div className="titlebar" style={{ justifyContent: "space-between" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <span style={{ fontSize: 12.5, color: "var(--text-dim)" }}>
@@ -208,7 +337,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
             {copied ? "Copied!" : "Copy Invite Link"}
           </button>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <LiveTime />
           <span style={{ fontSize: 12, color: "var(--green-live)" }}>
             <span className="status-dot green" />{participants.length} online
@@ -232,98 +361,126 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
       </div>
 
       <div style={{ display: "flex", minHeight: 480 }}>
-        {/* participants + video + admin panel */}
-        <aside style={{ width: 200, background: "var(--bg-sidebar)", padding: "14px 12px", display: "flex", flexDirection: "column" }}>
-          {/* Video streams */}
-          <div style={{ marginBottom: 12 }}>
-            {participants.slice(0, 2).map((p) => (
-              <div key={p.socketId} style={{ marginBottom: 8 }}>
-                <div
-                  style={{
-                    width: "100%",
-                    aspectRatio: "16/9",
-                    background: "#0d0d0d",
-                    borderRadius: 4,
-                    border: "1px solid var(--border)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 11,
-                    color: "var(--text-dim)",
-                    flexDirection: "column",
-                    gap: 4,
-                  }}
-                >
-                  <span style={{ fontSize: 20, opacity: 0.3 }}>📷</span>
-                  <span>{p.name}&apos;s stream</span>
-                </div>
-                <div style={{ display: "flex", gap: 8, marginTop: 4, fontSize: 11, color: "var(--text-dim)" }}>
-                  <button className="btn-ghost" style={{ background: "transparent", border: "none", color: "var(--text-dim)", padding: "2px 4px", borderRadius: 2 }}>[ Mute ]</button>
-                  <button className="btn-ghost" style={{ background: "transparent", border: "none", color: "var(--text-dim)", padding: "2px 4px", borderRadius: 2 }}>[ Share Screen ]</button>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div style={{ fontSize: 11, color: "var(--text-dim)", marginBottom: 10 }}>
-            PARTICIPANTS
-          </div>
-          <div style={{ flex: 1 }}>
-            {participants.map((p) => (
-              <ParticipantRow
-                key={p.socketId}
-                p={p}
-                isMe={p.socketId === myId}
-                isHost={p.isHost}
-                onContextMenu={handleContextMenu}
-              />
-            ))}
+        {/* left sidebar with tabs */}
+        <aside style={{ width: 200, background: "var(--bg-sidebar)", display: "flex", flexDirection: "column" }}>
+          {/* tab bar */}
+          <div className="bg-ide-chrome px-3 py-2 border-b border-ide-border flex items-center gap-3 text-xs font-mono">
+            <span
+              className={`cursor-pointer ${sidebarTab === "peers" ? "text-gray-200" : "text-gray-500 hover:text-gray-300"}`}
+              onClick={() => setSidebarTab("peers")}
+            >
+              [ 👥 active_peers ]
+            </span>
+            <span
+              className={`cursor-pointer ${sidebarTab === "scratch" ? "text-gray-200" : "text-gray-500 hover:text-gray-300"}`}
+              onClick={() => setSidebarTab("scratch")}
+            >
+              [ 📝 scratch.md ]
+            </span>
           </div>
 
-          {amHost && (
-            <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, marginTop: 10 }}>
-              <div style={{ fontSize: 11, color: "var(--green-live)", marginBottom: 8 }}>
-                ADMIN
+          {sidebarTab === "peers" ? (
+            <div style={{ padding: "14px 12px", display: "flex", flexDirection: "column", flex: 1 }}>
+              {/* Video streams */}
+              <div style={{ marginBottom: 12 }}>
+                {participants.slice(0, 2).map((p) => (
+                  <div key={p.socketId} style={{ marginBottom: 8 }}>
+                    <div
+                      style={{
+                        width: "100%",
+                        aspectRatio: "16/9",
+                        background: "#0d0d0d",
+                        borderRadius: 4,
+                        border: "1px solid var(--border)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: 11,
+                        color: "var(--text-dim)",
+                        flexDirection: "column",
+                        gap: 4,
+                      }}
+                    >
+                      <span style={{ fontSize: 20, opacity: 0.3 }}>📷</span>
+                      <span>{p.name}&apos;s stream</span>
+                    </div>
+                    <div style={{ display: "flex", gap: 8, marginTop: 4, fontSize: 11, color: "var(--text-dim)" }}>
+                      <button className="btn-ghost" style={{ background: "transparent", border: "none", color: "var(--text-dim)", padding: "2px 4px", borderRadius: 2 }}>[ Mute ]</button>
+                      <button className="btn-ghost" style={{ background: "transparent", border: "none", color: "var(--text-dim)", padding: "2px 4px", borderRadius: 2 }}>[ Share Screen ]</button>
+                    </div>
+                  </div>
+                ))}
               </div>
-              <button
-                className="btn-ghost"
-                onClick={() => {
-                  if (participants.length <= 1) return;
-                  const next = participants.find((p) => p.socketId !== myId);
-                  if (next) transferHost(next.socketId);
-                }}
-                disabled={participants.length <= 1}
-                style={{
-                  width: "100%",
-                  background: "transparent",
-                  color: "var(--text-main)",
-                  border: "1px solid var(--border)",
-                  padding: "5px 8px",
-                  borderRadius: 3,
-                  fontSize: 11,
-                  cursor: "pointer",
-                  textAlign: "left",
-                  marginBottom: 4,
-                }}
-              >
-                Transfer Host
-              </button>
-              <button
-                className="btn-danger"
-                onClick={() => router.push("/")}
-                style={{
-                  width: "100%",
-                  background: "transparent",
-                  color: "var(--red-leave)",
-                  border: "1px solid var(--red-leave)",
-                  padding: "5px 8px",
-                  borderRadius: 3,
-                  fontSize: 11,
-                  cursor: "pointer",
-                  textAlign: "left",
-                }}
-              >
-                End Session
-              </button>
+              <div style={{ fontSize: 11, color: "var(--text-dim)", marginBottom: 10 }}>
+                PARTICIPANTS
+              </div>
+              <div style={{ flex: 1 }}>
+                {participants.map((p) => (
+                  <ParticipantRow
+                    key={p.socketId}
+                    p={p}
+                    isMe={p.socketId === myId}
+                    isHost={p.isHost}
+                    onContextMenu={handleContextMenu}
+                  />
+                ))}
+              </div>
+
+              {amHost && (
+                <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, marginTop: 10 }}>
+                  <div style={{ fontSize: 11, color: "var(--green-live)", marginBottom: 8 }}>
+                    ADMIN
+                  </div>
+                  <button
+                    className="btn-ghost"
+                    onClick={() => {
+                      if (participants.length <= 1) return;
+                      const next = participants.find((p) => p.socketId !== myId);
+                      if (next) transferHost(next.socketId);
+                    }}
+                    disabled={participants.length <= 1}
+                    style={{
+                      width: "100%",
+                      background: "transparent",
+                      color: "var(--text-main)",
+                      border: "1px solid var(--border)",
+                      padding: "5px 8px",
+                      borderRadius: 3,
+                      fontSize: 11,
+                      cursor: "pointer",
+                      textAlign: "left",
+                      marginBottom: 4,
+                    }}
+                  >
+                    Transfer Host
+                  </button>
+                  <button
+                    className="btn-danger"
+                    onClick={() => router.push("/")}
+                    style={{
+                      width: "100%",
+                      background: "transparent",
+                      color: "var(--red-leave)",
+                      border: "1px solid var(--red-leave)",
+                      padding: "5px 8px",
+                      borderRadius: 3,
+                      fontSize: 11,
+                      cursor: "pointer",
+                      textAlign: "left",
+                    }}
+                  >
+                    End Session
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+              <textarea
+                className="w-full flex-1 bg-[#16191f] p-4 text-xs font-mono text-gray-300 placeholder-gray-600 focus:outline-none resize-none"
+                placeholder={`/**\n *  (\u{1F58A}\uFE0F__\u{1F58A}\uFE0F) Local Scratch Buffer\n *  --------------------------------------------------\n *  - Stash temporary API tokens, messy regex chains,\n *    or names of variables you'll rename later.\n *  - Private to your terminal context (Not shared).\n */`}
+                spellCheck={false}
+              />
             </div>
           )}
         </aside>
@@ -413,9 +570,24 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
             background: "var(--bg-sidebar)",
             display: "flex",
             flexDirection: "column",
+            position: "relative",
           }}
         >
-          <div style={{ flex: 1, padding: 12, overflowY: "auto" }}>
+          <div className="bg-ide-chrome px-4 py-2 border-b border-ide-border flex items-center justify-between font-mono text-xs text-gray-400">
+            <span>
+              CHAT.log
+              {unreadCount > 0 && !atBottom && (
+                <span className="text-[var(--blue)] animate-pulse ml-1.5">
+                  M [ +{unreadCount} lines ]
+                </span>
+              )}
+            </span>
+          </div>
+          <div
+            ref={chatRef}
+            onScroll={handleChatScroll}
+            style={{ flex: 1, padding: 12, overflowY: "auto" }}
+          >
             {messages.map((m, i) => (
               "system" in m ? (
                 <div key={i} style={{ marginBottom: 8, fontSize: 11.5, color: "var(--text-dim)", fontStyle: "italic" }}>
@@ -434,6 +606,11 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
               )
             ))}
           </div>
+          {unreadCount > 0 && !atBottom && (
+            <div className="absolute bottom-[52px] right-4 left-4 z-20 bg-[#1c1f26] border border-ide-border text-xs font-mono px-3 py-1.5 flex items-center justify-between text-gray-400 rounded cursor-pointer" onClick={scrollToBottom}>
+              <span>{`// 👀 [STDOUT_APPEND] -> ${unreadCount} unread frames. Click to tail -f`}</span>
+            </div>
+          )}
           <div style={{ padding: 10, borderTop: "1px solid var(--border)", display: "flex", gap: 6 }}>
             <input
               value={chatInput}
@@ -462,6 +639,17 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
             />
           </div>
         </aside>
+      </div>
+
+      {/* bottom status bar with pomodoro */}
+      <div className="bg-[var(--blue-status)] h-6 flex items-center px-3 text-[11px] text-white/80 font-ui justify-between">
+        <div className="flex items-center gap-3">
+          <PomodoroTimer />
+        </div>
+        <div className="flex items-center gap-3">
+          <span>UTF-8</span>
+          <span>Spaces: 2</span>
+        </div>
       </div>
 
       {/* right-click context menu */}
