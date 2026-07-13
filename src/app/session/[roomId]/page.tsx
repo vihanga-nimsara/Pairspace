@@ -203,6 +203,26 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
     return true;
   });
 
+  const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
+  const screenVideoRef = useRef<HTMLVideoElement>(null);
+
+  async function startScreenShare() {
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      setScreenStream(stream);
+      if (screenVideoRef.current) screenVideoRef.current.srcObject = stream;
+      stream.getVideoTracks()[0]?.addEventListener("ended", () => stopScreenShare());
+    } catch {}
+  }
+
+  function stopScreenShare() {
+    if (screenStream) {
+      screenStream.getTracks().forEach((t) => t.stop());
+      setScreenStream(null);
+      if (screenVideoRef.current) screenVideoRef.current.srcObject = null;
+    }
+  }
+
   const [chatInput, setChatInput] = useState("");
   const [clipInput, setClipInput] = useState("");
   const [copied, setCopied] = useState(false);
@@ -393,33 +413,56 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
               <div style={{ padding: "14px 12px", display: "flex", flexDirection: "column" }}>
                 {/* Video streams */}
                 <div style={{ marginBottom: 12 }}>
-                  {participants.slice(0, 2).map((p) => (
-                    <div key={p.socketId} style={{ marginBottom: 8 }}>
-                      <div
-                        style={{
-                          width: "100%",
-                          aspectRatio: "16/9",
-                          background: "#0d0d0d",
-                          borderRadius: 4,
-                          border: "1px solid var(--border)",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontSize: 11,
-                          color: "var(--text-dim)",
-                          flexDirection: "column",
-                          gap: 4,
-                        }}
-                      >
-                        <span style={{ fontSize: 20, opacity: 0.3 }}>📷</span>
-                        <span>{p.name}&apos;s stream</span>
+                  {participants.slice(0, 2).map((p) => {
+                    const isMe = p.socketId === myId;
+                    const isSharing = isMe && screenStream;
+                    return (
+                      <div key={p.socketId} style={{ marginBottom: 8 }}>
+                        <div
+                          style={{
+                            width: "100%",
+                            aspectRatio: "16/9",
+                            background: "#0d0d0d",
+                            borderRadius: 4,
+                            border: "1px solid var(--border)",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 11,
+                            color: "var(--text-dim)",
+                            flexDirection: "column",
+                            gap: 4,
+                            overflow: "hidden",
+                            position: "relative",
+                          }}
+                        >
+                          {isSharing ? (
+                            <video
+                              ref={screenVideoRef}
+                              autoPlay
+                              muted
+                              playsInline
+                              style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                            />
+                          ) : (
+                            <>
+                              <span style={{ fontSize: 20, opacity: 0.3 }}>📷</span>
+                              <span>{p.name}&apos;s stream</span>
+                            </>
+                          )}
+                        </div>
+                        <div style={{ display: "flex", gap: 8, marginTop: 4, fontSize: 11, color: "var(--text-dim)" }}>
+                          {isMe && (
+                            isSharing ? (
+                              <button className="btn-ghost" onClick={stopScreenShare} style={{ background: "transparent", border: "1px solid var(--red-leave)", color: "var(--red-leave)", padding: "2px 8px", borderRadius: 2 }}>■ Stop</button>
+                            ) : (
+                              <button className="btn-ghost" onClick={startScreenShare} style={{ background: "transparent", border: "none", color: "var(--text-dim)", padding: "2px 4px", borderRadius: 2 }}>[ Share Screen ]</button>
+                            )
+                          )}
+                        </div>
                       </div>
-                      <div style={{ display: "flex", gap: 8, marginTop: 4, fontSize: 11, color: "var(--text-dim)" }}>
-                        <button className="btn-ghost" style={{ background: "transparent", border: "none", color: "var(--text-dim)", padding: "2px 4px", borderRadius: 2 }}>[ Mute ]</button>
-                        <button className="btn-ghost" style={{ background: "transparent", border: "none", color: "var(--text-dim)", padding: "2px 4px", borderRadius: 2 }}>[ Share Screen ]</button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 <div style={{ fontSize: 11, color: "var(--text-dim)", marginBottom: 10 }}>
                   PARTICIPANTS
