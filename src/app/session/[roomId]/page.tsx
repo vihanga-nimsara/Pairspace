@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useRoomSocket } from "@/lib/socket-client";
 
@@ -225,6 +225,8 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
 
   const [chatInput, setChatInput] = useState("");
   const [clipInput, setClipInput] = useState("");
+  const [sentFeed, setSentFeed] = useState<{ name: string; code: string; timestamp: number }[]>([]);
+  const lastFeedIdRef = useRef(0);
   const [copied, setCopied] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<ContextMenu | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -233,6 +235,15 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
   const [unreadCount, setUnreadCount] = useState(0);
   const [atBottom, setAtBottom] = useState(true);
   const prevLenRef = useRef(messages.length);
+  const feedItems = useMemo(() => {
+    const seen = new Set<string>();
+    const all: { name: string; code: string; timestamp: number }[] = [];
+    for (const item of [...clipboardFeed, ...sentFeed]) {
+      const key = item.code + item.name + item.timestamp;
+      if (!seen.has(key)) { seen.add(key); all.push(item); }
+    }
+    return all;
+  }, [clipboardFeed, sentFeed]);
 
   function isAtBottom(threshold = 20) {
     const el = chatRef.current;
@@ -344,8 +355,9 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
   }
 
   return (
-    <main className="ide-shell" style={{ maxWidth: 1200 }}>
-      <div className="titlebar" style={{ justifyContent: "space-between" }}>
+    <main style={{ minHeight: "100vh", backgroundImage: "url(/session-bg.jpg)", backgroundSize: "cover", backgroundPosition: "center", backgroundAttachment: "fixed" }}>
+      <div className="ide-shell" style={{ maxWidth: 1180, margin: "36px auto" }}>
+        <div className="titlebar" style={{ justifyContent: "space-between" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <span style={{ fontSize: 12.5, color: "var(--text-dim)" }}>
             PairSpace — room://{roomId}
@@ -371,6 +383,25 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
           <span style={{ fontSize: 12, color: "var(--green-live)" }}>
             <span className="status-dot green" />{participants.length} online
           </span>
+          {amHost && (
+          <button
+            style={{
+              background: "var(--red-leave)",
+              color: "#fff",
+              border: "none",
+              padding: "3px 10px",
+              borderRadius: 3,
+              fontSize: 11,
+              cursor: "pointer",
+            }}
+            onClick={() => {
+              fetch("/api/ws", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "room:end", roomId, name }) });
+              router.push("/");
+            }}
+          >
+            End Session
+          </button>
+          )}
           <button
             className="btn-danger"
             onClick={() => { leaveRoom(); router.push("/"); }}
@@ -581,6 +612,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
             onClick={() => {
               if (!clipInput.trim()) return;
               shareClipboard(clipInput);
+              setSentFeed((prev) => [{ name, code: clipInput, timestamp: Date.now() }, ...prev]);
               setClipInput("");
             }}
             style={{
@@ -599,7 +631,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
           <div style={{ marginTop: 24, fontSize: 12, color: "var(--text-dim)" }}>
             CLIPBOARD FEED
           </div>
-          {clipboardFeed.map((entry, i) => {
+          {feedItems.map((entry, i) => {
             const time = new Date(entry.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
             return (
               <div
@@ -769,6 +801,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
           </div>
         </div>
       )}
+      </div>
     </main>
   );
 }

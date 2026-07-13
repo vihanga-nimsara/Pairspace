@@ -1,10 +1,31 @@
 export const runtime = "edge";
 
 // ---------------------------------------------------------------------------
-// Room state stored in-memory per Edge instance.
-// Simple, reliable — no Redis dependency.
+// Redis via REST API for cross-instance message sharing.
+// Falls back to local in-memory if unavailable.
 // ---------------------------------------------------------------------------
+const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL;
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
+const hasRedis = !!(REDIS_URL && REDIS_TOKEN);
 
+async function redisCmd(...args: string[]): Promise<any> {
+  if (!hasRedis) return null;
+  try {
+    const res = await fetch(REDIS_URL!, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${REDIS_TOKEN!}`, "Content-Type": "application/json" },
+      body: JSON.stringify(args),
+    });
+    const json = await res.json();
+    return json.result;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// In-memory room state (participants, host, kicked stay per-instance).
+// ---------------------------------------------------------------------------
 const memStore = new Map<string, any>();
 
 function room(roomId: string) {
@@ -75,16 +96,62 @@ function isKicked(roomId: string, targetId: string): boolean {
 }
 
 // --- Messages ---------------------------------------------------------------
-function addMessage(roomId: string, msg: any) {
+async function addMessage(roomId: string, msg: any) {
+  let id: number;
+  if (hasRedis) {
+    const res = await redisCmd("INCR", `counter:${roomId}`);
+    if (res !== null) {
+      id = res;
+    } else {
+      const r = room(roomId);
+      r.msgCounter++;
+      id = r.msgCounter;
+    }
+  } else {
+    const r = room(roomId);
+    r.msgCounter++;
+    id = r.msgCounter;
+  }
+  msg.id = id;
+  msg._ts = Date.now();
   const r = room(roomId);
-  r.msgCounter++;
-  msg.id = r.msgCounter;
   r.messages.unshift(msg);
   if (r.messages.length > 200) r.messages.length = 200;
+  if (hasRedis) {
+    await redisCmd("LPUSH", `msgs:${roomId}`, JSON.stringify(msg));
+  }
 }
 
-function getNewMessages(roomId: string, sinceId = 0): any[] {
-  return room(roomId).messages.filter((m: any) => m.id > sinceId).reverse();
+async function getNewMessages(roomId: string, sinceId = 0): Promise<any[]> {
+  const r = room(roomId);
+  const local = r.messages.filter((m: any) => m.id > sinceId).reverse();
+  if (!hasRedis) return local;
+  try {
+    const raw: string[] = await redisCmd("LRANGE", `msgs:${roomId}`, "0", "-1") || [];
+    const fromRedis: any[] = [];
+    for (const s of raw) {
+      try {
+        const m = JSON.parse(s as string);
+        if (m.id > sinceId) fromRedis.push(m);
+      } catch {}
+    }
+    const seen = new Set(local.map((m: any) => m.id));
+    const merged = [...local];
+    for (const m of fromRedis) {
+      if (!seen.has(m.id)) {
+        merged.push(m);
+        seen.add(m.id);
+        if (!r.messages.find((lm: any) => lm.id === m.id)) {
+          r.messages.unshift(m);
+          if (r.messages.length > 200) r.messages.length = 200;
+        }
+      }
+    }
+    merged.sort((a: any, b: any) => a.id - b.id);
+    return merged;
+  } catch {
+    return local;
+  }
 }
 
 // --- Message handler --------------------------------------------------------
@@ -93,6 +160,7 @@ async function handleMessage(clientId: string | null, msg: any) {
   if (type === "room:join") {
     const { roomId, name, isHost } = msg;
     const cid = clientId || name + Date.now();
+    memKicked.delete(`${roomId}:${cid}`);
     for (const [eid, edata] of getParticipants(roomId)) {
       if (edata.name === name && eid !== cid) removeParticipant(roomId, eid);
     }
@@ -100,33 +168,49 @@ async function handleMessage(clientId: string | null, msg: any) {
     const isHostJoined = isHost || count === 0;
     addParticipant(roomId, cid, { name, mic: true, camera: true, isHost: isHostJoined });
     if (isHostJoined) setHost(roomId, cid);
-    addMessage(roomId, { type: "room:system", text: `${name} joined the room` });
+    await addMessage(roomId, { type: "room:system", text: `${name} joined the room` });
   }
   if (type === "chat:message") {
-    addMessage(msg.roomId, { type: "chat:new", name: msg.name, text: msg.text, timestamp: Date.now() });
+    await addMessage(msg.roomId, { type: "chat:new", name: msg.name, text: msg.text, timestamp: Date.now() });
   }
   if (type === "clipboard:share") {
-    addMessage(msg.roomId, { type: "clipboard:new", name: msg.name, code: msg.code, language: msg.language, timestamp: Date.now() });
+    await addMessage(msg.roomId, { type: "clipboard:new", name: msg.name, code: msg.code, language: msg.language, timestamp: Date.now() });
   }
   if (type === "admin:kick") {
     const d = getParticipant(msg.roomId, msg.targetId);
     removeParticipant(msg.roomId, msg.targetId);
     setKicked(msg.roomId, msg.targetId);
-    if (d) addMessage(msg.roomId, { type: "room:system", text: `${d.name} was removed from the room` });
+    if (d) await addMessage(msg.roomId, { type: "room:system", text: `${d.name} was removed from the room` });
   }
   if (type === "room:leave") {
     const d = getParticipant(msg.roomId, msg.clientId);
     removeParticipant(msg.roomId, msg.clientId);
     const c = getParticipantCount(msg.roomId);
     if (c === 0) setHost(msg.roomId, null);
-    if (d) addMessage(msg.roomId, { type: "room:system", text: `${d.name} left the room` });
+    if (d) await addMessage(msg.roomId, { type: "room:system", text: `${d.name} left the room` });
   }
   if (type === "admin:transfer") {
     setHost(msg.roomId, msg.targetId);
     for (const [id, data] of getParticipants(msg.roomId)) {
       addParticipant(msg.roomId, id, { ...data, isHost: id === msg.targetId });
     }
-    addMessage(msg.roomId, { type: "room:host", hostId: msg.targetId });
+    await addMessage(msg.roomId, { type: "room:host", hostId: msg.targetId });
+  }
+  if (typeof type === "string" && type.startsWith("signal:")) {
+    await addMessage(msg.roomId, { type, from: msg.from || clientId, data: msg.data, timestamp: Date.now() });
+  }
+  if (type === "room:share") {
+    await addMessage(msg.roomId, { type: "room:system", text: `${msg.name} started sharing their screen` });
+  }
+  if (type === "room:unshare") {
+    await addMessage(msg.roomId, { type: "room:system", text: `${msg.name} stopped sharing their screen` });
+  }
+  if (type === "room:end") {
+    await addMessage(msg.roomId, { type: "room:ended" });
+    const participants = getParticipants(msg.roomId);
+    for (const [cid] of participants) {
+      setKicked(msg.roomId, cid);
+    }
   }
 }
 
@@ -153,13 +237,13 @@ export async function GET(request: Request) {
       const hid = getHost(roomId);
       if (hid) sseSend(controller, { type: "room:host", hostId: hid });
 
-      const poller = setInterval(() => {
+      const poller = setInterval(async () => {
         try {
           refreshPresence(roomId, clientId);
-          const newMsgs = getNewMessages(roomId, lastMsgId);
+          const newMsgs = await getNewMessages(roomId, lastMsgId);
           for (const m of newMsgs) {
             if (m.id > lastMsgId) lastMsgId = m.id;
-            if (["room:system", "chat:new", "clipboard:new", "room:host"].includes(m.type)) sseSend(controller, m);
+            if (["room:system", "chat:new", "clipboard:new", "room:host", "room:ended"].includes(m.type) || m.type.startsWith("signal:")) sseSend(controller, m);
           }
           list = getParticipants(roomId);
           sseSend(controller, { type: "room:participants", participants: list });
