@@ -47,6 +47,7 @@ function ParticipantRow({
   return (
     <div
       onContextMenu={(e) => onContextMenu(e, p.socketId)}
+      className="font-mono"
       style={{
         fontSize: 13,
         padding: "6px 8px",
@@ -59,9 +60,9 @@ function ParticipantRow({
         background: isMe ? "rgba(86,156,214,0.12)" : "transparent",
       }}
     >
-      {p.isHost && <span style={{ color: "var(--green-live)", fontSize: 11 }}>👑</span>}
-      <span style={{ flex: 1 }}>{p.name}{isMe ? " (you)" : ""}</span>
-      {!p.mic && <span style={{ color: "var(--red-leave)", fontSize: 11 }}>muted</span>}
+      {p.isHost && <span className="font-mono" style={{ color: "var(--green-live)", fontSize: 11 }}>👑</span>}
+      <span className="font-mono" style={{ flex: 1 }}>{p.name}{isMe ? " (you)" : ""}</span>
+      {!p.mic && <span className="font-mono" style={{ color: "var(--red-leave)", fontSize: 11 }}>muted</span>}
     </div>
   );
 }
@@ -193,6 +194,13 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
   const myEntry = participants.find((p) => p.name === name);
   const myId = myEntry?.socketId;
   const amHost = hostId === myId;
+
+  const filteredMessages = messages.filter((m, i, arr) => {
+    if ("system" in m && i > 0 && "system" in arr[i - 1] && (arr[i - 1] as any).text === (m as any).text) {
+      return false;
+    }
+    return true;
+  });
 
   const [chatInput, setChatInput] = useState("");
   const [clipInput, setClipInput] = useState("");
@@ -364,19 +372,19 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
         {/* left sidebar with tabs */}
         <aside style={{ width: 200, background: "var(--bg-sidebar)", display: "flex", flexDirection: "column" }}>
           {/* tab bar */}
-          <div className="bg-ide-chrome px-3 py-2 border-b border-ide-border flex items-center gap-3 text-xs font-mono">
-            <span
-              className={`cursor-pointer ${sidebarTab === "peers" ? "text-gray-200" : "text-gray-500 hover:text-gray-300"}`}
+          <div className="flex flex-row items-center w-full bg-[#1c1f26] border-b border-[#252932]">
+            <div
+              className={`px-3 py-2 text-xs font-mono cursor-pointer select-none border-r border-[#252932] ${sidebarTab === "peers" ? "bg-[#121418] text-gray-200" : "text-gray-500 hover:text-gray-300"}`}
               onClick={() => setSidebarTab("peers")}
             >
-              [ 👥 active_peers ]
-            </span>
-            <span
-              className={`cursor-pointer ${sidebarTab === "scratch" ? "text-gray-200" : "text-gray-500 hover:text-gray-300"}`}
+              👥 active_peers
+            </div>
+            <div
+              className={`px-3 py-2 text-xs font-mono cursor-pointer select-none ${sidebarTab === "scratch" ? "bg-[#121418] text-gray-200" : "text-gray-500 hover:text-gray-300"}`}
               onClick={() => setSidebarTab("scratch")}
             >
-              [ 📝 scratch.md ]
-            </span>
+              📝 scratch.md
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto">
@@ -487,7 +495,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
           </div>
 
           {/* Spotify ambient player */}
-          <div className="w-full bg-[#121418] border border-[#252932] p-1.5 rounded-none flex flex-col gap-1">
+          <div className="w-full bg-[#121418] border border-[#252932] p-1.5 rounded-none flex flex-col gap-1 overflow-hidden">
             <div className="text-ide-comment text-xs font-mono leading-relaxed">
               // 🎵 lofi_daemon.sh // Ambient frequencies active
             </div>
@@ -498,6 +506,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
               frameBorder="0"
               allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
               loading="lazy"
+              style={{ background: "#121418" }}
             />
           </div>
         </aside>
@@ -605,20 +614,20 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
             onScroll={handleChatScroll}
             style={{ flex: 1, padding: 12, overflowY: "auto" }}
           >
-            {messages.map((m, i) => (
+            {filteredMessages.map((m, i) => (
               "system" in m ? (
-                <div key={i} style={{ marginBottom: 8, fontSize: 11.5, color: "var(--text-dim)", fontStyle: "italic" }}>
-                  {m.text}
+                <div key={i} className="font-mono text-[10px] text-gray-600 italic leading-relaxed" style={{ marginBottom: 6 }}>
+                  // {m.text}
                 </div>
               ) : "ai" in m ? (
-                <div key={i} style={{ marginBottom: 10, fontSize: 13 }}>
-                  <div style={{ color: "var(--green-live)", fontSize: 11, marginBottom: 2 }}>[PairSpace AI]</div>
-                  <div style={{ color: "var(--green-comment)", whiteSpace: "pre-wrap", fontFamily: "var(--font-mono)", fontSize: 12 }}>{m.text}</div>
+                <div key={i} className="font-mono" style={{ marginBottom: 10, fontSize: 13 }}>
+                  <div className="text-[11px] text-[var(--green-live)] mb-0.5">[PairSpace AI]</div>
+                  <div className="text-xs text-[var(--green-comment)] whitespace-pre-wrap">{m.text}</div>
                 </div>
               ) : (
-                <div key={i} style={{ marginBottom: 10, fontSize: 13 }}>
-                  <div style={{ color: "var(--text-bright)", fontSize: 12 }}>{m.name}</div>
-                  <div style={{ color: "var(--text-main)" }}>{m.text}</div>
+                <div key={i} className="font-mono" style={{ marginBottom: 10, fontSize: 13 }}>
+                  <div className="text-xs text-[var(--text-bright)]">{m.name}</div>
+                  <div className="text-[13px] text-[var(--text-main)]">{m.text}</div>
                 </div>
               )
             ))}
@@ -659,7 +668,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
       </div>
 
       {/* bottom status bar with pomodoro */}
-      <div className="bg-[var(--blue-status)] h-6 flex items-center px-3 text-[11px] text-white/80 font-ui justify-between">
+      <div className="bg-[#1c1f26] border-t border-[#252932] h-6 flex items-center px-3 text-[11px] text-white/80 font-ui justify-between">
         <div className="flex items-center gap-3">
           <PomodoroTimer />
         </div>
