@@ -32,29 +32,20 @@ function getClientId() {
   return clientId;
 }
 
-function post(msg: Record<string, unknown>) {
-  fetch("/api/ws", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(msg),
-  }).catch(() => {});
-}
-
 export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [messages, setMessages] = useState<(ChatMessage | SystemMessage | AiMessage)[]>([]);
   const [clipboardFeed, setClipboardFeed] = useState<ClipboardShare[]>([]);
   const [hostId, setHostId] = useState<string | null>(null);
   const [kicked, setKicked] = useState(false);
-  const joinedRef = useRef(false);
+  const esRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
     if (!name) return;
 
     const cid = getClientId();
-
-    // Connect SSE stream
-    const es = new EventSource(`/api/ws?roomId=${roomId}&clientId=${cid}`);
+    const es = new EventSource(`/api/ws?roomId=${roomId}&clientId=${cid}&name=${encodeURIComponent(name)}&isHost=${isHost}`);
+    esRef.current = es;
 
     es.addEventListener("message", (event) => {
       let data: SseData;
@@ -85,26 +76,26 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
       }
     });
 
-    es.addEventListener("open", () => {
-      // Send room:join once connected
-      if (!joinedRef.current) {
-        joinedRef.current = true;
-        post({ type: "room:join", roomId, name, isHost, clientId: cid });
-      }
-    });
-
     return () => {
-      post({ type: "room:leave", clientId: cid });
       es.close();
+      esRef.current = null;
     };
   }, [roomId, name, isHost]);
 
   const sendMessage = useCallback((text: string) => {
-    post({ type: "chat:message", roomId, name, text, clientId: getClientId() });
+    fetch("/api/ws", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "chat:message", roomId, name, text }),
+    }).catch(() => {});
   }, [roomId, name]);
 
   const shareClipboard = useCallback((code: string, language?: string) => {
-    post({ type: "clipboard:share", roomId, name, code, language, clientId: getClientId() });
+    fetch("/api/ws", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "clipboard:share", roomId, name, code, language }),
+    }).catch(() => {});
   }, [roomId, name]);
 
   const addAiMessage = useCallback((text: string) => {
@@ -112,11 +103,19 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
   }, []);
 
   const kickParticipant = useCallback((targetId: string) => {
-    post({ type: "admin:kick", targetId, clientId: getClientId() });
+    fetch("/api/ws", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "admin:kick", targetId }),
+    }).catch(() => {});
   }, []);
 
   const transferHost = useCallback((targetId: string) => {
-    post({ type: "admin:transfer", targetId, clientId: getClientId() });
+    fetch("/api/ws", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "admin:transfer", targetId }),
+    }).catch(() => {});
   }, []);
 
   return {
