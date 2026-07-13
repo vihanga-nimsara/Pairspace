@@ -379,110 +379,127 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
             </span>
           </div>
 
-          {sidebarTab === "peers" ? (
-            <div style={{ padding: "14px 12px", display: "flex", flexDirection: "column", flex: 1 }}>
-              {/* Video streams */}
-              <div style={{ marginBottom: 12 }}>
-                {participants.slice(0, 2).map((p) => (
-                  <div key={p.socketId} style={{ marginBottom: 8 }}>
-                    <div
+          <div className="flex-1 overflow-y-auto">
+            {sidebarTab === "peers" ? (
+              <div style={{ padding: "14px 12px", display: "flex", flexDirection: "column" }}>
+                {/* Video streams */}
+                <div style={{ marginBottom: 12 }}>
+                  {participants.slice(0, 2).map((p) => (
+                    <div key={p.socketId} style={{ marginBottom: 8 }}>
+                      <div
+                        style={{
+                          width: "100%",
+                          aspectRatio: "16/9",
+                          background: "#0d0d0d",
+                          borderRadius: 4,
+                          border: "1px solid var(--border)",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: 11,
+                          color: "var(--text-dim)",
+                          flexDirection: "column",
+                          gap: 4,
+                        }}
+                      >
+                        <span style={{ fontSize: 20, opacity: 0.3 }}>📷</span>
+                        <span>{p.name}&apos;s stream</span>
+                      </div>
+                      <div style={{ display: "flex", gap: 8, marginTop: 4, fontSize: 11, color: "var(--text-dim)" }}>
+                        <button className="btn-ghost" style={{ background: "transparent", border: "none", color: "var(--text-dim)", padding: "2px 4px", borderRadius: 2 }}>[ Mute ]</button>
+                        <button className="btn-ghost" style={{ background: "transparent", border: "none", color: "var(--text-dim)", padding: "2px 4px", borderRadius: 2 }}>[ Share Screen ]</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ fontSize: 11, color: "var(--text-dim)", marginBottom: 10 }}>
+                  PARTICIPANTS
+                </div>
+                <div>
+                  {participants.map((p) => (
+                    <ParticipantRow
+                      key={p.socketId}
+                      p={p}
+                      isMe={p.socketId === myId}
+                      isHost={p.isHost}
+                      onContextMenu={handleContextMenu}
+                    />
+                  ))}
+                </div>
+
+                {amHost && (
+                  <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, marginTop: 10 }}>
+                    <div style={{ fontSize: 11, color: "var(--green-live)", marginBottom: 8 }}>
+                      ADMIN
+                    </div>
+                    <button
+                      className="btn-ghost"
+                      onClick={() => {
+                        if (participants.length <= 1) return;
+                        const next = participants.find((p) => p.socketId !== myId);
+                        if (next) transferHost(next.socketId);
+                      }}
+                      disabled={participants.length <= 1}
                       style={{
                         width: "100%",
-                        aspectRatio: "16/9",
-                        background: "#0d0d0d",
-                        borderRadius: 4,
+                        background: "transparent",
+                        color: "var(--text-main)",
                         border: "1px solid var(--border)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
+                        padding: "5px 8px",
+                        borderRadius: 3,
                         fontSize: 11,
-                        color: "var(--text-dim)",
-                        flexDirection: "column",
-                        gap: 4,
+                        cursor: "pointer",
+                        textAlign: "left",
+                        marginBottom: 4,
                       }}
                     >
-                      <span style={{ fontSize: 20, opacity: 0.3 }}>📷</span>
-                      <span>{p.name}&apos;s stream</span>
-                    </div>
-                    <div style={{ display: "flex", gap: 8, marginTop: 4, fontSize: 11, color: "var(--text-dim)" }}>
-                      <button className="btn-ghost" style={{ background: "transparent", border: "none", color: "var(--text-dim)", padding: "2px 4px", borderRadius: 2 }}>[ Mute ]</button>
-                      <button className="btn-ghost" style={{ background: "transparent", border: "none", color: "var(--text-dim)", padding: "2px 4px", borderRadius: 2 }}>[ Share Screen ]</button>
-                    </div>
+                      Transfer Host
+                    </button>
+                    <button
+                      className="btn-danger"
+                      onClick={() => router.push("/")}
+                      style={{
+                        width: "100%",
+                        background: "transparent",
+                        color: "var(--red-leave)",
+                        border: "1px solid var(--red-leave)",
+                        padding: "5px 8px",
+                        borderRadius: 3,
+                        fontSize: 11,
+                        cursor: "pointer",
+                        textAlign: "left",
+                      }}
+                    >
+                      End Session
+                    </button>
                   </div>
-                ))}
+                )}
               </div>
-              <div style={{ fontSize: 11, color: "var(--text-dim)", marginBottom: 10 }}>
-                PARTICIPANTS
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+                <textarea
+                  className="w-full flex-1 bg-[#16191f] p-4 text-xs font-mono text-gray-300 placeholder-gray-600 focus:outline-none resize-none"
+                  placeholder={`/**\n *  (\u{1F58A}\uFE0F__\u{1F58A}\uFE0F) Local Scratch Buffer\n *  --------------------------------------------------\n *  - Stash temporary API tokens, messy regex chains,\n *    or names of variables you'll rename later.\n *  - Private to your terminal context (Not shared).\n */`}
+                  spellCheck={false}
+                />
               </div>
-              <div style={{ flex: 1 }}>
-                {participants.map((p) => (
-                  <ParticipantRow
-                    key={p.socketId}
-                    p={p}
-                    isMe={p.socketId === myId}
-                    isHost={p.isHost}
-                    onContextMenu={handleContextMenu}
-                  />
-                ))}
-              </div>
+            )}
+          </div>
 
-              {amHost && (
-                <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, marginTop: 10 }}>
-                  <div style={{ fontSize: 11, color: "var(--green-live)", marginBottom: 8 }}>
-                    ADMIN
-                  </div>
-                  <button
-                    className="btn-ghost"
-                    onClick={() => {
-                      if (participants.length <= 1) return;
-                      const next = participants.find((p) => p.socketId !== myId);
-                      if (next) transferHost(next.socketId);
-                    }}
-                    disabled={participants.length <= 1}
-                    style={{
-                      width: "100%",
-                      background: "transparent",
-                      color: "var(--text-main)",
-                      border: "1px solid var(--border)",
-                      padding: "5px 8px",
-                      borderRadius: 3,
-                      fontSize: 11,
-                      cursor: "pointer",
-                      textAlign: "left",
-                      marginBottom: 4,
-                    }}
-                  >
-                    Transfer Host
-                  </button>
-                  <button
-                    className="btn-danger"
-                    onClick={() => router.push("/")}
-                    style={{
-                      width: "100%",
-                      background: "transparent",
-                      color: "var(--red-leave)",
-                      border: "1px solid var(--red-leave)",
-                      padding: "5px 8px",
-                      borderRadius: 3,
-                      fontSize: 11,
-                      cursor: "pointer",
-                      textAlign: "left",
-                    }}
-                  >
-                    End Session
-                  </button>
-                </div>
-              )}
+          {/* Spotify ambient player */}
+          <div className="w-full bg-[#121418] border border-[#252932] p-1.5 rounded-none flex flex-col gap-1">
+            <div className="text-ide-comment text-xs font-mono leading-relaxed">
+              // 🎵 lofi_daemon.sh // Ambient frequencies active
             </div>
-          ) : (
-            <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-              <textarea
-                className="w-full flex-1 bg-[#16191f] p-4 text-xs font-mono text-gray-300 placeholder-gray-600 focus:outline-none resize-none"
-                placeholder={`/**\n *  (\u{1F58A}\uFE0F__\u{1F58A}\uFE0F) Local Scratch Buffer\n *  --------------------------------------------------\n *  - Stash temporary API tokens, messy regex chains,\n *    or names of variables you'll rename later.\n *  - Private to your terminal context (Not shared).\n */`}
-                spellCheck={false}
-              />
-            </div>
-          )}
+            <iframe
+              src="https://open.spotify.com/embed/playlist/37i9dQZF1DWWQRwui0S6Yd?utm_source=generator&theme=0"
+              width="100%"
+              height="80"
+              frameBorder="0"
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              loading="lazy"
+            />
+          </div>
         </aside>
 
         {/* main: clipboard share demo */}
