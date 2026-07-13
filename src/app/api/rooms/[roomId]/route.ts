@@ -1,21 +1,17 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getRoom } from "@/lib/room-store";
 
-// GET /api/rooms/:roomId  -> room info, or 404 if the code doesn't exist / has ended
 export async function GET(_req: Request, props: { params: Promise<{ roomId: string }> }) {
   const { roomId } = await props.params;
-  const room = await prisma.room.findUnique({
-    where: { code: roomId },
-    include: { host: { select: { name: true } } },
-  });
+  const room = getRoom(roomId);
 
-  if (!room || room.endedAt) {
+  if (!room) {
     return NextResponse.json({ error: "Room not found" }, { status: 404 });
   }
 
   return NextResponse.json({
     code: room.code,
-    hostName: room.host.name,
+    hostName: room.hostName,
     createdAt: room.createdAt,
   });
 }

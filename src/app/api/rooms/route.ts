@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { nanoid } from "nanoid";
-import { prisma } from "@/lib/prisma";
+import { createRoom } from "@/lib/room-store";
 
-// POST /api/rooms  { hostId }  -> { code }
 export async function POST(req: Request) {
   const { hostId } = await req.json();
 
@@ -11,10 +10,7 @@ export async function POST(req: Request) {
   }
 
   const code = nanoid(4).toLowerCase();
+  createRoom(code, hostId);
 
-  const room = await prisma.room.create({
-    data: { code, hostId },
-  });
-
-  return NextResponse.json({ code: room.code }, { status: 201 });
+  return NextResponse.json({ code }, { status: 201 });
 }
