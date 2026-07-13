@@ -395,16 +395,16 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
           {/* tab bar */}
           <div className="flex flex-row items-center w-full bg-[#1c1f26] border-b border-[#252932]">
             <div
-              className={`px-3 py-2 text-xs font-mono cursor-pointer select-none border-r border-[#252932] ${sidebarTab === "peers" ? "bg-[#121418] text-gray-200" : "text-gray-500 hover:text-gray-300"}`}
+              className={`px-3 py-1.5 text-[11px] font-mono cursor-pointer select-none border-r border-[#252932] ${sidebarTab === "peers" ? "bg-[#121418] text-gray-200 border-t-[1.5px] border-t-[#569cd6]" : "text-gray-500 hover:text-gray-300 border-t-[1.5px] border-t-transparent"}`}
               onClick={() => setSidebarTab("peers")}
             >
-              👥 active_peers
+              👥 peers
             </div>
             <div
-              className={`px-3 py-2 text-xs font-mono cursor-pointer select-none ${sidebarTab === "scratch" ? "bg-[#121418] text-gray-200" : "text-gray-500 hover:text-gray-300"}`}
+              className={`px-3 py-1.5 text-[11px] font-mono cursor-pointer select-none ${sidebarTab === "scratch" ? "bg-[#121418] text-gray-200 border-t-[1.5px] border-t-[#569cd6]" : "text-gray-500 hover:text-gray-300 border-t-[1.5px] border-t-transparent"}`}
               onClick={() => setSidebarTab("scratch")}
             >
-              📝 scratch.md
+              📝 scratch
             </div>
           </div>
 
@@ -451,12 +451,12 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
                             </>
                           )}
                         </div>
-                        <div style={{ display: "flex", gap: 8, marginTop: 4, fontSize: 11, color: "var(--text-dim)" }}>
+                        <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
                           {isMe && (
                             isSharing ? (
-                              <button className="btn-ghost" onClick={stopScreenShare} style={{ background: "transparent", border: "1px solid var(--red-leave)", color: "var(--red-leave)", padding: "2px 8px", borderRadius: 2 }}>■ Stop</button>
+                              <button onClick={stopScreenShare} className="font-mono text-[10px] bg-[#1c1f26] text-[var(--red-leave)] border border-[#252932] px-2 py-1 rounded-none cursor-pointer hover:bg-[#252932]">■ Stop Share</button>
                             ) : (
-                              <button className="btn-ghost" onClick={startScreenShare} style={{ background: "transparent", border: "none", color: "var(--text-dim)", padding: "2px 4px", borderRadius: 2 }}>[ Share Screen ]</button>
+                              <button onClick={startScreenShare} className="font-mono text-[10px] bg-[#1c1f26] text-gray-400 border border-[#252932] px-2 py-1 rounded-none cursor-pointer hover:bg-[#252932] hover:text-gray-200">▣ Share Screen</button>
                             )
                           )}
                         </div>
