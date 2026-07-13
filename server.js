@@ -133,6 +133,19 @@ function handleMessage(ws, socketId, raw) {
     }
   }
 
+  if (type === "room:end") {
+    const { roomId } = msg;
+    broadcast(roomId, { type: "room:ended" });
+    const room = rooms.get(roomId);
+    if (room) {
+      room.participants.forEach((p, id) => {
+        try { p.ws.send(JSON.stringify({ type: "room:kicked" })); } catch {}
+      });
+      clearTimeout(room.timeoutId);
+      rooms.delete(roomId);
+    }
+  }
+
   if (type === "clipboard:share") {
     const { roomId, name, code, language } = msg;
     broadcast(roomId, { type: "clipboard:new", name, code, language, timestamp: Date.now() }, socketId);
@@ -140,7 +153,7 @@ function handleMessage(ws, socketId, raw) {
 
   if (type === "chat:message") {
     const { roomId, name, text } = msg;
-    broadcast(roomId, { type: "chat:new", name, text, timestamp: Date.now() }, socketId);
+    broadcast(roomId, { type: "chat:new", name, text, timestamp: Date.now() });
   }
 
   if (type === "cursor:move") {

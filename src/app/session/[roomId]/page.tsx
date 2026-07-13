@@ -196,13 +196,6 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
   const myId = myEntry?.socketId;
   const amHost = hostId === myId;
 
-  const filteredMessages = messages.filter((m, i, arr) => {
-    if ("system" in m && i > 0 && "system" in arr[i - 1] && (arr[i - 1] as any).text === (m as any).text) {
-      return false;
-    }
-    return true;
-  });
-
   const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
   const screenVideoRef = useRef<HTMLVideoElement>(null);
 
@@ -226,6 +219,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
   const [chatInput, setChatInput] = useState("");
   const [clipInput, setClipInput] = useState("");
   const [sentFeed, setSentFeed] = useState<{ name: string; code: string; timestamp: number }[]>([]);
+  const [sentChat, setSentChat] = useState<{ name: string; text: string; timestamp: number }[]>([]);
   const lastFeedIdRef = useRef(0);
   const [copied, setCopied] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<ContextMenu | null>(null);
@@ -244,6 +238,23 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
     }
     return all;
   }, [clipboardFeed, sentFeed]);
+
+  const allMessages = useMemo(() => {
+    const seen = new Set<string>();
+    const combined: any[] = [];
+    for (const m of [...sentChat, ...messages]) {
+      const isChat = "name" in m && !("system" in m) && !("ai" in m);
+      if (isChat) {
+        const key = `${(m as any).name}:${(m as any).text}:${(m as any).timestamp}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+      }
+      combined.push(m);
+    }
+    return combined;
+  }, [sentChat, messages]);
+
+  const filteredMessages = allMessages.filter((m) => !("system" in m));
 
   function isAtBottom(threshold = 20) {
     const el = chatRef.current;
@@ -264,6 +275,18 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
     }
     prevLenRef.current = messages.length;
   }, [messages.length]);
+
+  function handleSendChat() {
+    const text = chatInput.trim();
+    if (!text) return;
+    sendMessage(text);
+    setSentChat((prev) => [...prev, { name, text, timestamp: Date.now() }]);
+    if (text.startsWith("/ask ")) {
+      const question = text.slice(5);
+      setTimeout(() => addAiMessage(`// Analyzing: ${question}\n// Simulated AI response.\n// Wire this to OpenRouter/Groq for real inference.`), 800);
+    }
+    setChatInput("");
+  }
 
   function handleChatScroll() {
     const bottom = isAtBottom();
@@ -540,7 +563,10 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
                     </button>
                     <button
                       className="btn-danger"
-                      onClick={() => { leaveRoom(); router.push("/"); }}
+                      onClick={() => {
+                        fetch("/api/ws", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "room:end", roomId, name }) });
+                        router.push("/");
+                      }}
                       style={{
                         width: "100%",
                         background: "transparent",
@@ -665,82 +691,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
           })}
         </section>
 
-        {/* chat + AI */}
-        <aside
-          style={{
-            width: 260,
-            background: "var(--bg-sidebar)",
-            display: "flex",
-            flexDirection: "column",
-            position: "relative",
-          }}
-        >
-          <div className="bg-ide-chrome px-4 py-2 border-b border-ide-border flex items-center justify-between font-mono text-xs text-gray-400">
-            <span>
-              CHAT.log
-              {unreadCount > 0 && !atBottom && (
-                <span className="text-[var(--blue)] animate-pulse ml-1.5">
-                  M [ +{unreadCount} lines ]
-                </span>
-              )}
-            </span>
-          </div>
-          <div
-            ref={chatRef}
-            onScroll={handleChatScroll}
-            style={{ flex: 1, padding: 12, overflowY: "auto" }}
-          >
-            {filteredMessages.map((m, i) => (
-              "system" in m ? (
-                <div key={i} className="font-mono text-[10px] text-gray-600 italic leading-relaxed" style={{ marginBottom: 6 }}>
-                  // {m.text}
-                </div>
-              ) : "ai" in m ? (
-                <div key={i} className="font-mono" style={{ marginBottom: 10, fontSize: 13 }}>
-                  <div className="text-[11px] text-[var(--green-live)] mb-0.5">[PairSpace AI]</div>
-                  <div className="text-xs text-[var(--green-comment)] whitespace-pre-wrap">{m.text}</div>
-                </div>
-              ) : (
-                <div key={i} className="font-mono" style={{ marginBottom: 10, fontSize: 13 }}>
-                  <div className="text-xs text-[var(--text-bright)]">{m.name}</div>
-                  <div className="text-[13px] text-[var(--text-main)]">{m.text}</div>
-                </div>
-              )
-            ))}
-          </div>
-          {unreadCount > 0 && !atBottom && (
-            <div className="absolute bottom-[52px] right-4 left-4 z-20 bg-[#1c1f26] border border-ide-border text-xs font-mono px-3 py-1.5 flex items-center justify-between text-gray-400 rounded cursor-pointer" onClick={scrollToBottom}>
-              <span>{`// 👀 [STDOUT_APPEND] -> ${unreadCount} unread frames. Click to tail -f`}</span>
-            </div>
-          )}
-          <div style={{ padding: 10, borderTop: "1px solid var(--border)", display: "flex", gap: 6 }}>
-            <input
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && chatInput.trim()) {
-                  const text = chatInput.trim();
-                  sendMessage(text);
-                  if (text.startsWith("/ask ")) {
-                    const question = text.slice(5);
-                    setTimeout(() => addAiMessage(`// Analyzing: ${question}\n// Simulated AI response.\n// Wire this to OpenRouter/Groq for real inference.`), 800);
-                  }
-                  setChatInput("");
-                }
-              }}
-              placeholder="Type a message or use /ask to query AI..."
-              style={{
-                flex: 1,
-                background: "#1e1e1e",
-                border: "1px solid var(--border)",
-                borderRadius: 4,
-                color: "var(--text-main)",
-                fontSize: 12.5,
-                padding: "6px 8px",
-              }}
-            />
-          </div>
-        </aside>
+
       </div>
 
       {/* bottom status bar with pomodoro */}

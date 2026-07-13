@@ -90,10 +90,7 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
           es.close();
           break;
         case "chat:new":
-          setMessages((prev) => {
-            if (prev.some((m) => !("system" in m) && !("ai" in m) && m.name === data.name && m.text === data.text)) return prev;
-            return [...prev, data];
-          });
+          setMessages((prev) => [...prev, data]);
           break;
         case "clipboard:new":
           setClipboardFeed((prev) => [data, ...prev]);
@@ -108,7 +105,6 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
   }, [roomId, name, isHost]);
 
   const sendMessage = useCallback((text: string) => {
-    setMessages((prev) => [...prev, { name, text, timestamp: Date.now() }]);
     fetch("/api/ws", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "chat:message", roomId, name, text }) }).catch(() => {});
   }, [roomId, name]);
 

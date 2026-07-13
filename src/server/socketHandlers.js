@@ -103,6 +103,19 @@ function registerSocketHandlers(io) {
       io.to(currentRoom).emit("room:system", `${target.name} is now the host.`);
     });
 
+    // --- host ends session -----------------------------------------
+    socket.on("room:end", ({ roomId }) => {
+      if (!currentRoom || currentRoom !== roomId) return;
+      const state = getRoomState(roomId);
+      if (state.hostId !== socket.id) return;
+      io.to(roomId).emit("room:ended");
+      state.participants.forEach((_, sid) => {
+        io.to(sid).emit("room:kicked");
+      });
+      clearTimeout(state.timeoutId);
+      rooms.delete(roomId);
+    });
+
     // --- clipboard share (the signature feature) ---------------------
     socket.on("clipboard:share", ({ roomId, name, code, language }) => {
       io.to(roomId).emit("clipboard:new", {

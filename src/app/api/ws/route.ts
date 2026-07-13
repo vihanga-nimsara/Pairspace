@@ -211,6 +211,7 @@ async function handleMessage(clientId: string | null, msg: any) {
     for (const [cid] of participants) {
       setKicked(msg.roomId, cid);
     }
+    memStore.delete(msg.roomId);
   }
 }
 
@@ -234,6 +235,7 @@ export async function GET(request: Request) {
     start(controller) {
       let list = getParticipants(roomId);
       sseSend(controller, { type: "room:participants", participants: list });
+      sseSend(controller, { type: "room:system", text: `debug: hasRedis=${hasRedis}` });
       const hid = getHost(roomId);
       if (hid) sseSend(controller, { type: "room:host", hostId: hid });
 
