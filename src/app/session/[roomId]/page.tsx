@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useRoomSocket } from "@/lib/socket-client";
+import { UserPlus, MessageSquare } from "lucide-react";
 
 function LiveTime() {
   const [time, setTime] = useState("");
@@ -67,110 +68,16 @@ function ParticipantRow({
   );
 }
 
-function PomodoroTimer() {
-  const WORK = 25 * 60;
-  const BREAK = 5 * 60;
-  const [mode, setMode] = useState<"idle" | "focus" | "paused" | "break">("idle");
-  const [seconds, setSeconds] = useState(WORK);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  function clear() {
-    if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; }
-  }
-
-  function startTimer(duration: number) {
-    clear();
-    intervalRef.current = setInterval(() => {
-      setSeconds((s) => {
-        if (s <= 1) {
-          clear();
-          if (mode === "focus") {
-            setMode("break");
-            setSeconds(BREAK);
-            startTimer(BREAK);
-            return BREAK;
-          }
-          return 0;
-        }
-        return s - 1;
-      });
-    }, 1000);
-  }
-
-  function handleStart() {
-    setMode("focus");
-    setSeconds(WORK);
-    startTimer(WORK);
-  }
-
-  function handlePause() {
-    clear();
-    setMode("paused");
-  }
-
-  function handleResume() {
-    setMode(mode === "paused" ? "focus" : "break");
-    startTimer(seconds);
-  }
-
-  function handleReset() {
-    clear();
-    setMode("idle");
-    setSeconds(WORK);
-  }
-
-  const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-  const running = mode === "focus" || mode === "break";
-  const isIdle = mode === "idle";
-  const isPaused = mode === "paused";
-  const isBreak = mode === "break";
-  const label = isBreak
-    ? `☕ break.sh // ${fmt(seconds)}`
-    : isIdle
-      ? `🍅 pomodoro.sh // WORK_SESSION: 25:00`
-      : `🧠 focus.exe // ${fmt(seconds)}`;
-
-  useEffect(() => {
-    return () => clear();
-  }, []);
-
-  return (
-    <span className="font-mono text-xs flex items-center gap-2">
-      <span className={isBreak ? "text-ide-comment" : "text-amber-500"}>
-        [ {label} ]
-      </span>
-      {!running && !isPaused && (
-        <span className="text-gray-500 hover:text-gray-300 cursor-pointer" onClick={handleStart}>
-          [ ▶ Start ]
-        </span>
-      )}
-      {running && (
-        <span className="text-gray-500 hover:text-gray-300 cursor-pointer" onClick={handlePause}>
-          [ ⏸ Pause ]
-        </span>
-      )}
-      {isPaused && (
-        <span className="text-gray-500 hover:text-gray-300 cursor-pointer" onClick={handleResume}>
-          [ ▶ Resume ]
-        </span>
-      )}
-      {!isIdle && (
-        <span className="text-gray-500 hover:text-gray-300 cursor-pointer" onClick={handleReset}>
-          [ 🔄 Reset ]
-        </span>
-      )}
-    </span>
-  );
-}
-
 export default function SessionPage({ params }: { params: { roomId: string } }) {
   const { roomId } = params;
   const router = useRouter();
 
+  const [activeFile, setActiveFile] = useState("ai_assistant.chat");
+  const files = ["ai_assistant.chat", "scratch.md", "status.sh"];
+
   const [isHost, setIsHost] = useState(false);
   const [name, setName] = useState("");
   const [nameInput, setNameInput] = useState("");
-  const [joined, setJoined] = useState(false);
 
   useEffect(() => {
     const storedHost = sessionStorage.getItem("pairspace_host");
@@ -219,8 +126,39 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
   const [copied, setCopied] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<ContextMenu | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const [sidebarTab, setSidebarTab] = useState<"peers" | "scratch">("peers");
+  const feedRef = useRef<HTMLDivElement>(null);
 
+  const feed = useMemo(() => {
+    const items: any[] = [];
+    const dupKeys = new Set<string>();
+
+    for (const s of sentChat) {
+      const key = `${s.name}:${s.text}`;
+      dupKeys.add(key);
+      items.push({ ...s, type: "chat:new", _local: true });
+    }
+
+    for (const m of (messages as any[])) {
+      const key = `${m.name || ""}:${m.text || ""}`;
+      if (m.type === "chat:new" && dupKeys.has(key)) {
+        const idx = items.findIndex(
+          (item: any) => item._local && `${item.name || ""}:${item.text || ""}` === key
+        );
+        if (idx >= 0) items[idx] = { ...m, _confirmed: true };
+        continue;
+      }
+      items.push(m);
+    }
+
+    items.sort((a, b) => (a.timestamp || a._ts || 0) - (b.timestamp || b._ts || 0));
+    return items;
+  }, [sentChat, messages]);
+
+  useEffect(() => {
+    if (feedRef.current) {
+      feedRef.current.scrollTop = feedRef.current.scrollHeight;
+    }
+  }, [feed]);
 
   function handleSendChat() {
     const text = chatInput.trim();
@@ -262,365 +200,276 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
 
   if (!name) {
     return (
-      <main className="ide-shell" style={{ maxWidth: 500, margin: "80px auto" }}>
-        <div className="titlebar">
-          <span style={{ fontSize: 12.5, color: "var(--text-dim)" }}>PairSpace — join #{roomId}</span>
-        </div>
-        <div style={{ padding: "40px 32px", textAlign: "center", background: "var(--bg-editor)" }}>
-          <h2 style={{ fontFamily: "var(--font-mono)", fontSize: 16, color: "var(--text-bright)", marginBottom: 8, fontWeight: 400 }}>
-            Enter your name to join
-          </h2>
-          <p style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--green-comment)", marginBottom: 20 }}>
-            // This is how others will see you in the room.
-          </p>
-          <input
-            value={nameInput}
-            onChange={(e) => setNameInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && nameInput.trim()) {
-                setName(nameInput.trim());
-              }
-            }}
-            placeholder="Your name"
-            autoFocus
-            style={{
-              width: "100%",
-              background: "var(--bg-editor)",
-              border: "1px solid var(--border)",
-              color: "var(--text-main)",
-              padding: "12px 14px",
-              borderRadius: 4,
-              fontFamily: "var(--font-mono)",
-              fontSize: 14,
-              marginBottom: 16,
-              outline: "none",
-            }}
-          />
-          <button
-            className="btn"
-            onClick={() => { if (nameInput.trim()) setName(nameInput.trim()); }}
-            style={{
-              background: "var(--blue-btn)",
-              color: "#fff",
-              border: "none",
-              padding: "10px 24px",
-              borderRadius: 3,
-              fontSize: 14,
-            }}
-          >
-            Join Room
-          </button>
+      <main className="relative min-h-screen bg-[#0a0b0d]">
+        <video autoPlay loop muted playsInline className="fixed inset-0 w-full h-full object-cover">
+          <source src="/autumn-rain-pixel-moewalls-com.mp4" type="video/mp4" />
+        </video>
+        <div className="fixed inset-0 bg-[#0a0b0d]/70 z-0" />
+        <div className="relative z-10 max-w-lg mx-auto" style={{ paddingTop: "15vh" }}>
+          <div className="bg-ide-panel border border-ide-border shadow-[0_30px_60px_-15px_rgba(0,0,0,0.8)]">
+            <div className="bg-ide-chrome px-5 py-2.5 border-b border-ide-border font-mono text-xs text-gray-400">
+              PairSpace — join #{roomId}
+            </div>
+            <div className="p-8 text-center">
+              <h2 className="font-mono text-base text-gray-200 mb-2 font-normal">
+                Enter your name to join
+              </h2>
+              <p className="font-mono text-xs text-ide-comment mb-5">
+                // This is how others will see you in the room.
+              </p>
+              <input
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && nameInput.trim()) {
+                    setName(nameInput.trim());
+                  }
+                }}
+                placeholder="Your name"
+                autoFocus
+                className="w-full bg-transparent border border-ide-border focus:border-blue-500 focus:ring-1 focus:ring-blue-500/50 focus:outline-none transition-colors text-gray-200 px-3.5 py-3 rounded font-mono text-sm mb-4"
+              />
+              <button
+                className="bg-[#0070f3] text-white hover:bg-[#0051a8] px-4 py-2 text-xs font-mono font-medium tracking-tight border border-transparent transition-all"
+                onClick={() => { if (nameInput.trim()) setName(nameInput.trim()); }}
+              >
+                Join Room
+              </button>
+            </div>
+          </div>
         </div>
       </main>
     );
   }
 
-  return (
-    <main style={{ minHeight: "100vh", backgroundImage: "url(/session-bg.jpg)", backgroundSize: "cover", backgroundPosition: "center", backgroundAttachment: "fixed" }}>
-      <div className="ide-shell" style={{ maxWidth: 1180, margin: "36px auto" }}>
-        <div className="titlebar" style={{ justifyContent: "space-between" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <span style={{ fontSize: 12.5, color: "var(--text-dim)" }}>
-            PairSpace — room://{roomId}
-          </span>
-          <button
-            className="btn"
-            onClick={copyInviteLink}
-            style={{
-              background: "var(--blue-btn)",
-              color: "#fff",
-              border: "none",
-              padding: "3px 10px",
-              borderRadius: 3,
-              fontSize: 11,
-              cursor: "pointer",
-            }}
-          >
-            {copied ? "Copied!" : "Copy Invite Link"}
-          </button>
-        </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <LiveTime />
-          <span style={{ fontSize: 12, color: "var(--green-live)" }}>
-            <span className="status-dot green" />{participants.length} online
-          </span>
-          {amHost && (
-          <button
-            style={{
-              background: "var(--red-leave)",
-              color: "#fff",
-              border: "none",
-              padding: "3px 10px",
-              borderRadius: 3,
-              fontSize: 11,
-              cursor: "pointer",
-            }}
-            onClick={() => {
-              fetch("/api/ws", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "room:end", roomId, name }) });
-              router.push("/");
-            }}
-          >
-            End Session
-          </button>
-          )}
-          <button
-            className="btn-danger"
-            onClick={() => { leaveRoom(); router.push("/"); }}
-            style={{
-              background: "transparent",
-              color: "var(--red-leave)",
-              border: "1px solid var(--red-leave)",
-              padding: "3px 10px",
-              borderRadius: 3,
-              fontSize: 11,
-              cursor: "pointer",
-            }}
-          >
-            Leave Session
-          </button>
-        </div>
-      </div>
-
-      <div style={{ display: "flex", minHeight: 480 }}>
-        {/* left sidebar with tabs */}
-        <aside style={{ width: 200, background: "var(--bg-sidebar)", display: "flex", flexDirection: "column" }}>
-          {/* tab bar */}
-          <div className="flex flex-row items-center w-full bg-[#1c1f26] border-b border-[#252932]">
-            <div
-              className={`px-3 py-1.5 text-[11px] font-mono cursor-pointer select-none border-r border-[#252932] ${sidebarTab === "peers" ? "bg-[#121418] text-gray-200 border-t-[1.5px] border-t-[#569cd6]" : "text-gray-500 hover:text-gray-300 border-t-[1.5px] border-t-transparent"}`}
-              onClick={() => setSidebarTab("peers")}
-            >
-              👥 peers
+  function renderContent() {
+    switch (activeFile) {
+      case "ai_assistant.chat":
+        return (
+          <div className="flex flex-col h-full">
+            <div className="flex items-center gap-2 mb-4">
+              <input
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") handleSendChat(); }}
+                placeholder="Type a message... (/ask for AI)"
+                className="flex-1 bg-transparent border border-ide-border focus:border-blue-500 focus:ring-1 focus:ring-blue-500/50 focus:outline-none transition-colors text-gray-200 px-3.5 py-2 rounded font-mono text-xs"
+              />
+              <button
+                onClick={handleSendChat}
+                className="bg-[#0070f3] text-white hover:bg-[#0051a8] px-4 py-2 text-xs font-mono font-medium tracking-tight border border-transparent transition-all"
+              >
+                Send
+              </button>
             </div>
             <div
-              className={`px-3 py-1.5 text-[11px] font-mono cursor-pointer select-none ${sidebarTab === "scratch" ? "bg-[#121418] text-gray-200 border-t-[1.5px] border-t-[#569cd6]" : "text-gray-500 hover:text-gray-300 border-t-[1.5px] border-t-transparent"}`}
-              onClick={() => setSidebarTab("scratch")}
+              ref={feedRef}
+              className="flex-1 overflow-y-auto bg-[#000000] border border-[#1f1f1f] rounded p-4 flex flex-col gap-2"
+              style={{ minHeight: 0 }}
             >
-              📝 scratch
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto">
-            {sidebarTab === "peers" ? (
-              <div style={{ padding: "14px 12px", display: "flex", flexDirection: "column" }}>
-                {/* Video streams */}
-                <div style={{ marginBottom: 12 }}>
-                  {participants.slice(0, 3).map((p) => {
-                    const isMe = p.socketId === myId;
-                    const isSharing = isMe && screenStream;
-                    return (
-                      <div key={p.socketId} style={{ marginBottom: 8 }}>
-                        <div
-                          style={{
-                            width: "100%",
-                            aspectRatio: "16/9",
-                            background: "#0d0d0d",
-                            borderRadius: 4,
-                            border: "1px solid var(--border)",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            fontSize: 11,
-                            color: "var(--text-dim)",
-                            flexDirection: "column",
-                            gap: 4,
-                            overflow: "hidden",
-                            position: "relative",
-                          }}
-                        >
-                          {isSharing ? (
-                            <video
-                              ref={screenVideoRef}
-                              autoPlay
-                              muted
-                              playsInline
-                              style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                            />
-                          ) : (
-                            <>
-                              <span style={{ fontSize: 20, opacity: 0.3 }}>📷</span>
-                              <span>{p.name}&apos;s stream</span>
-                            </>
-                          )}
-                        </div>
-                        <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
-                          {isMe && (
-                            isSharing ? (
-                              <button onClick={stopScreenShare} className="font-mono text-[10px] bg-[#1c1f26] text-[var(--red-leave)] border border-[#252932] px-2 py-1 rounded-none cursor-pointer hover:bg-[#252932]">■ Stop Share</button>
-                            ) : (
-                              <button onClick={startScreenShare} className="font-mono text-[10px] bg-[#1c1f26] text-gray-400 border border-[#252932] px-2 py-1 rounded-none cursor-pointer hover:bg-[#252932] hover:text-gray-200">▣ Share Screen</button>
-                            )
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
+              {feed.length === 0 && (
+                <div className="text-gray-600 text-xs font-mono text-center py-8">
+                  No messages yet. Start the conversation!
                 </div>
-                <div style={{ fontSize: 11, color: "var(--text-dim)", marginBottom: 10 }}>
-                  PARTICIPANTS
-                </div>
-                <div>
-                  {participants.map((p) => (
-                    <ParticipantRow
-                      key={p.socketId}
-                      p={p}
-                      isMe={p.socketId === myId}
-                      isHost={p.isHost}
-                      onContextMenu={handleContextMenu}
-                    />
-                  ))}
-                </div>
-
-                {amHost && (
-                  <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, marginTop: 10 }}>
-                    <div style={{ fontSize: 11, color: "var(--green-live)", marginBottom: 8 }}>
-                      ADMIN
+              )}
+              {feed.map((item, i) => {
+                if (item.system) {
+                  return (
+                    <div key={i} className="flex items-center gap-2 px-3 py-1.5 bg-[#0a2012]/30 border border-[#193c22]/50 rounded text-[11px] font-mono text-gray-400 max-w-max">
+                      <UserPlus className="text-[#00e154]" size={12} />
+                      {item.text}
                     </div>
-                    <button
-                      className="btn-ghost"
-                      onClick={() => {
-                        if (participants.length <= 1) return;
-                        const next = participants.find((p) => p.socketId !== myId);
-                        if (next) transferHost(next.socketId);
-                      }}
-                      disabled={participants.length <= 1}
-                      style={{
-                        width: "100%",
-                        background: "transparent",
-                        color: "var(--text-main)",
-                        border: "1px solid var(--border)",
-                        padding: "5px 8px",
-                        borderRadius: 3,
-                        fontSize: 11,
-                        cursor: "pointer",
-                        textAlign: "left",
-                        marginBottom: 4,
-                      }}
-                    >
-                      Transfer Host
-                    </button>
-                    <button
-                      className="btn-danger"
-                      onClick={() => {
-                        fetch("/api/ws", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "room:end", roomId, name }) });
-                        router.push("/");
-                      }}
-                      style={{
-                        width: "100%",
-                        background: "transparent",
-                        color: "var(--red-leave)",
-                        border: "1px solid var(--red-leave)",
-                        padding: "5px 8px",
-                        borderRadius: 3,
-                        fontSize: 11,
-                        cursor: "pointer",
-                        textAlign: "left",
-                      }}
-                    >
-                      End Session
-                    </button>
+                  );
+                }
+                return (
+                  <div key={i} className="border-b border-[#1f1f1f] pb-2 mb-1 last:border-0 last:mb-0 last:pb-0">
+                    <span className="text-[#52b788] font-mono text-xs flex items-center gap-1.5 mb-0.5">
+                      <MessageSquare className="text-gray-500" size={10} />
+                      {item.name || "System"}
+                    </span>
+                    <p className="text-gray-300 font-mono text-xs pl-4 whitespace-pre-wrap">{item.text}</p>
                   </div>
-                )}
-              </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-                <textarea
-                  className="w-full flex-1 bg-[#16191f] p-4 text-xs font-mono text-gray-300 placeholder-gray-600 focus:outline-none resize-none"
-                  placeholder={`/**\n *  (\u{1F58A}\uFE0F__\u{1F58A}\uFE0F) Local Scratch Buffer\n *  --------------------------------------------------\n *  - Stash temporary API tokens, messy regex chains,\n *    or names of variables you'll rename later.\n *  - Private to your terminal context (Not shared).\n */`}
-                  spellCheck={false}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Spotify ambient player */}
-          <div className="w-full bg-[#121418] border border-[#252932] p-1.5 rounded-none flex flex-col gap-1 overflow-hidden">
-            <div className="text-ide-comment text-xs font-mono leading-relaxed">
-              // 🎵 lofi_daemon.sh // Ambient frequencies active
+                );
+              })}
             </div>
-            <iframe
-              src="https://open.spotify.com/embed/playlist/37i9dQZF1DWWQRwui0ExPn?utm_source=generator&theme=0"
-              width="100%"
-              height="80"
-              frameBorder="0"
-              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-              loading="lazy"
-              style={{ background: "#121418" }}
+          </div>
+        );
+
+      case "scratch.md":
+        return (
+          <div className="flex flex-col h-full">
+            <textarea
+              className="w-full flex-1 bg-transparent p-0 text-xs font-mono text-gray-300 placeholder-gray-600 focus:outline-none resize-none"
+              placeholder={`/**\n *  (\u{1F58A}\uFE0F__\u{1F58A}\uFE0F) Local Scratch Buffer\n *  --------------------------------------------------\n *  - Stash temporary API tokens, messy regex chains,\n *    or names of variables you'll rename later.\n *  - Private to your terminal context (Not shared).\n */`}
+              spellCheck={false}
             />
           </div>
-        </aside>
+        );
 
-        {/* main: chat */}
-        <section style={{ flex: 1, background: "var(--bg-editor)", padding: 20 }}>
-          <div style={{ fontSize: 12, color: "var(--text-dim)", marginBottom: 8 }}>
-            CHAT
-          </div>
-          <div style={{ display: "flex", gap: 6 }}>
-            <input
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") handleSendChat(); }}
-              placeholder="Type a message..."
-              style={{
-                flex: 1,
-                background: "#1e1e1e",
-                border: "1px solid var(--border)",
-                borderRadius: 4,
-                color: "var(--text-main)",
-                fontSize: 12.5,
-                padding: "6px 8px",
-              }}
-            />
-            <button
-              onClick={handleSendChat}
-              style={{ background: "var(--blue-btn)", color: "#fff", border: "none", padding: "0 14px", borderRadius: 4, fontSize: 12.5, cursor: "pointer" }}
-            >
-              Send
-            </button>
-          </div>
-
-          <div style={{ marginTop: 24, fontSize: 12, color: "var(--text-dim)" }}>
-            FEED
-          </div>
-          {(() => {
-            const seen = new Set<string>();
-            const all: any[] = [];
-            for (const s of sentChat) {
-              const key = s.text + s.name + s.timestamp;
-              if (!seen.has(key)) { seen.add(key); all.push(s); }
-            }
-            for (const m of messages) {
-              if ("system" in m || "ai" in m) continue;
-              const key = m.text + m.name + m.timestamp;
-              if (!seen.has(key)) { seen.add(key); all.push(m); }
-            }
-            all.sort((a: any, b: any) => b.timestamp - a.timestamp);
-            return all.map((entry: any, i: number) => {
-              const time = new Date(entry.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-              const isMine = entry.name === name;
-              return (
-                <div key={i} style={{ marginTop: 6, background: "#181818", border: "1px solid var(--border)", borderRadius: 4, padding: "6px 10px", fontFamily: "var(--font-mono)", fontSize: 12.5 }}>
-                  <div style={{ color: "var(--green-comment)", fontSize: 11 }}>
-                    // {isMine ? "You" : entry.name} · {time}
-                  </div>
-                  <div style={{ color: "var(--text-main)", whiteSpace: "pre-wrap" }}>{entry.text}</div>
+      case "status.sh":
+        return (
+          <div className="flex flex-col gap-4">
+            <div className="text-ide-comment text-xs">$ pairspace --peers --status</div>
+            <div className="text-[var(--green-live)] text-xs font-mono">
+              <span className="text-[var(--green-live)]">[OK]</span> Active Peers: {participants.length}
+            </div>
+            <div className="space-y-1">
+              {participants.map((p) => (
+                <ParticipantRow
+                  key={p.socketId}
+                  p={p}
+                  isMe={p.socketId === myId}
+                  isHost={p.isHost}
+                  onContextMenu={handleContextMenu}
+                />
+              ))}
+            </div>
+            <div className="mt-3">
+              {amHost && (
+                <div className="space-y-2">
+                  <div className="text-xs text-gray-500 font-mono uppercase tracking-wider">Admin</div>
+                  <button
+                    className="border border-[#1f1f1f] bg-transparent hover:bg-[#111111] text-gray-400 hover:text-red-400 text-xs font-mono px-4 py-2 transition-all block"
+                    onClick={() => {
+                      if (participants.length <= 1) return;
+                      const next = participants.find((p) => p.socketId !== myId);
+                      if (next) transferHost(next.socketId);
+                    }}
+                    disabled={participants.length <= 1}
+                  >
+                    Transfer Host
+                  </button>
+                  <button
+                    className="border border-[#1f1f1f] bg-transparent hover:bg-[#111111] text-gray-400 hover:text-red-400 text-xs font-mono px-4 py-2 transition-all block"
+                    onClick={() => {
+                      fetch("/api/ws", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "room:end", roomId, name }) });
+                      router.push("/");
+                    }}
+                  >
+                    End Session
+                  </button>
                 </div>
-              );
-            });
-          })()}
-        </section>
+              )}
+            </div>
+            <div className="mt-3 pt-3 border-t border-[#1f1f1f]">
+              <div className="text-xs text-gray-500 font-mono uppercase tracking-wider mb-2">Screen Share</div>
+              <div className="space-y-2">
+                {participants.slice(0, 1).map((p) => {
+                  const isMe = p.socketId === myId;
+                  const isSharing = isMe && screenStream;
+                  return (
+                    <div key={p.socketId}>
+                      {isSharing && (
+                        <video ref={screenVideoRef} autoPlay muted playsInline className="w-full aspect-video bg-black rounded border border-[#1f1f1f] mb-2 object-contain" />
+                      )}
+                      {isMe && (
+                        isSharing ? (
+                          <button onClick={stopScreenShare} className="border border-[#1f1f1f] bg-transparent hover:bg-[#111111] text-gray-400 hover:text-red-400 text-xs font-mono px-4 py-2 transition-all">■ Stop Share</button>
+                        ) : (
+                          <button onClick={startScreenShare} className="border border-[#1f1f1f] bg-transparent hover:bg-[#111111] text-gray-400 hover:text-gray-200 text-xs font-mono px-4 py-2 transition-all">▣ Share Screen</button>
+                        )
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+    }
+  }
 
+  return (
+    <main className="relative min-h-screen bg-[#0a0b0d]">
+      <video autoPlay loop muted playsInline className="fixed inset-0 w-full h-full object-cover">
+        <source src="/autumn-rain-pixel-moewalls-com.mp4" type="video/mp4" />
+      </video>
+      <div className="fixed inset-0 bg-[#0a0b0d]/70 z-0" />
 
-      </div>
+      <div className="relative z-10 max-w-5xl mx-auto py-12 px-4">
+        <div className="bg-ide-panel border border-ide-border shadow-[0_30px_60px_-15px_rgba(0,0,0,0.8)] overflow-hidden" style={{ height: "calc(100vh - 160px)", maxHeight: 720 }}>
+          {/* titlebar */}
+          <div className="bg-ide-chrome px-5 py-2.5 border-b border-ide-border flex items-center justify-between font-mono text-xs text-gray-400 select-none">
+            <div className="flex items-center gap-3">
+              <span>PairSpace — room://{roomId}</span>
+              <button
+                onClick={copyInviteLink}
+                className="bg-[#0070f3] text-white hover:bg-[#0051a8] px-4 py-1.5 text-[10px] font-mono font-medium tracking-tight border border-transparent transition-all"
+              >
+                {copied ? "Copied!" : "Copy Invite Link"}
+              </button>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-[var(--green-live)]">{participants.length} online</span>
+              {amHost && (
+                <button
+                  onClick={() => {
+                    fetch("/api/ws", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "room:end", roomId, name }) });
+                    router.push("/");
+                  }}
+                  className="border border-[#1f1f1f] bg-transparent hover:bg-[#111111] text-gray-400 hover:text-red-400 text-[10px] font-mono px-3 py-1.5 transition-all"
+                >
+                  End Session
+                </button>
+              )}
+              <button
+                onClick={() => { leaveRoom(); router.push("/"); }}
+                className="border border-[#1f1f1f] bg-transparent hover:bg-[#111111] text-gray-400 hover:text-red-400 text-[10px] font-mono px-3 py-1.5 transition-all"
+              >
+                Leave Session
+              </button>
+              <LiveTime />
+            </div>
+          </div>
 
-      {/* bottom status bar with pomodoro */}
-      <div className="bg-[#1c1f26] border-t border-[#252932] h-6 flex items-center px-3 text-[11px] text-white/80 font-ui justify-between">
-        <div className="flex items-center gap-3">
-          <PomodoroTimer />
+          <div className="flex flex-row" style={{ height: "calc(100% - 36px)" }}>
+            {/* file tree sidebar */}
+            <aside className="w-48 bg-ide-chrome border-r border-ide-border overflow-y-auto flex-shrink-0">
+              <div className="px-3 py-2 text-[10px] text-gray-500 uppercase tracking-wider font-mono">Explorer</div>
+              {files.map((f) => (
+                <div
+                  key={f}
+                  className={`flex items-center gap-2 px-3 py-1.5 font-mono text-xs cursor-pointer border-l-2 transition-colors ${
+                    activeFile === f
+                      ? "bg-blue-900/20 text-gray-200 border-l-blue-500"
+                      : "text-gray-500 hover:text-gray-300 border-l-transparent hover:border-l-gray-500"
+                  }`}
+                  onClick={() => setActiveFile(f)}
+                >
+                  {activeFile === f ? "▸" : " "} {f}
+                </div>
+              ))}
+            </aside>
+
+            {/* content area */}
+            <div className="flex-1 flex flex-col overflow-hidden">
+              {/* tab strip */}
+              <div className="bg-ide-chrome border-b border-ide-border flex overflow-x-auto">
+                <div className="flex items-center gap-1.5 px-4 py-1.5 border-r border-ide-border bg-ide-panel text-xs font-mono text-gray-200 whitespace-nowrap select-none">
+                  <span className="text-blue-400">●</span> {activeFile}
+                </div>
+              </div>
+              {/* content canvas */}
+              <div className="flex-1 overflow-y-auto p-6 md:p-8 font-mono text-sm tracking-tight text-gray-200 leading-relaxed">
+                {renderContent()}
+              </div>
+            </div>
+          </div>
         </div>
-        <div className="flex items-center gap-3">
-          <span>UTF-8</span>
-          <span>Spaces: 2</span>
+
+        {/* status bar */}
+        <div className="bg-[var(--blue-status)] h-6 flex items-center px-3 text-[11.5px] text-white font-ui justify-between">
+          <div className="flex items-center gap-3.5">
+            <span className="flex items-center gap-1">{"\u{1F6E0}\uFE0F"} main</span>
+            <span className="flex items-center gap-1">PairSpace v1.0.0 (MVP)</span>
+          </div>
+          <div className="text-white/70">// Built for hackers who live in the terminal.</div>
+          <div className="flex items-center gap-3">
+            <span>Ln 1, Col 1</span>
+            <span>Spaces: 2</span>
+            <span>UTF-8</span>
+            <span>TypeScript JSX</span>
+          </div>
         </div>
       </div>
 
@@ -671,7 +520,6 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
           </div>
         </div>
       )}
-      </div>
     </main>
   );
 }
