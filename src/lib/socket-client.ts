@@ -49,9 +49,11 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
   const [hostId, setHostId] = useState<string | null>(null);
   const [kicked, setKicked] = useState(false);
   const [signalVersion, setSignalVersion] = useState(0);
+  const [syncVer, setSyncVer] = useState(0);
   const signalQueueRef = useRef<SignalEvent[]>([]);
   const esRef = useRef<EventSource | null>(null);
   const cidRef = useRef("");
+  const lastMsgIdRef = useRef(0);
 
   useEffect(() => {
     if (!name) return;
@@ -63,7 +65,7 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
 
     es.addEventListener("message", (event) => {
       let data: SseData;
-      try { data = JSON.parse(event.data); } catch { return; }
+      try { data = JSON.parse(event.data); } catch { console.warn("SSE parse error:", event.data); return; }
 
       if (data.type === "ping") return;
 
@@ -90,6 +92,7 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
           es.close();
           break;
         case "chat:new":
+          if ((data as any).id && (data as any).id > lastMsgIdRef.current) lastMsgIdRef.current = (data as any).id;
           setMessages((prev) => [...prev, data]);
           break;
         case "clipboard:new":
@@ -141,9 +144,30 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
     return events;
   }, []);
 
+  const syncMessages = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/ws?sync=true&roomId=${roomId}&sinceId=${lastMsgIdRef.current}`, { cache: "no-store" });
+      const data = await res.json() as { messages: any[] };
+      if (data.messages && data.messages.length > 0) {
+        setMessages((prev) => {
+          const existing = new Set(prev.map((m: any) => m.id).filter(Boolean));
+          const fresh = data.messages.filter((m: any) => m.id && !existing.has(m.id));
+          if (fresh.length === 0) return prev;
+          for (const m of fresh) {
+            if (m.id > lastMsgIdRef.current) lastMsgIdRef.current = m.id;
+          }
+          return [...prev, ...fresh];
+        });
+        setSyncVer((v) => v + 1);
+      }
+    } catch (e) {
+      console.error("syncMessages error", e);
+    }
+  }, [roomId]);
+
   return {
-    participants, messages, clipboardFeed, hostId, kicked,
+    participants, messages, clipboardFeed, hostId, kicked, syncVer,
     sendMessage, shareClipboard, addAiMessage, kickParticipant, transferHost, leaveRoom,
-    signalVersion, drainSignalQueue, sendSignal,
+    signalVersion, drainSignalQueue, sendSignal, syncMessages,
   };
 }

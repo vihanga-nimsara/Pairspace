@@ -90,11 +90,13 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
     messages,
     hostId,
     kicked,
+    syncVer,
     sendMessage,
     addAiMessage,
     kickParticipant,
     transferHost,
     leaveRoom,
+    syncMessages,
   } = useRoomSocket(roomId, name, isHost);
 
   const myEntry = participants.find((p) => p.name === name);
@@ -130,6 +132,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
 
   const feed = useMemo(() => {
     const items: any[] = [];
+    const seenIds = new Set<number>();
     const dupKeys = new Set<string>();
 
     for (const s of sentChat) {
@@ -139,6 +142,9 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
     }
 
     for (const m of (messages as any[])) {
+      if (m.id && seenIds.has(m.id)) continue;
+      if (m.id) seenIds.add(m.id);
+
       const key = `${m.name || ""}:${m.text || ""}`;
       if (m.type === "chat:new" && dupKeys.has(key)) {
         const idx = items.findIndex(
@@ -152,7 +158,7 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
 
     items.sort((a, b) => (a.timestamp || a._ts || 0) - (b.timestamp || b._ts || 0));
     return items;
-  }, [sentChat, messages]);
+  }, [sentChat, messages, syncVer]);
 
   useEffect(() => {
     if (feedRef.current) {
@@ -260,6 +266,13 @@ export default function SessionPage({ params }: { params: { roomId: string } }) 
                 className="bg-[#0070f3] text-white hover:bg-[#0051a8] px-4 py-2 text-xs font-mono font-medium tracking-tight border border-transparent transition-all"
               >
                 Send
+              </button>
+              <button
+                onClick={syncMessages}
+                title="Refresh messages"
+                className="border border-[#1f1f1f] bg-transparent hover:bg-[#111111] text-gray-400 hover:text-gray-200 px-3 py-2 text-xs font-mono transition-all"
+              >
+                &#x21bb;
               </button>
             </div>
             <div

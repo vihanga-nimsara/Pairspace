@@ -334,6 +334,17 @@ function handleHttpPost(req, res) {
   });
 }
 
+// --- GET /api/ws?sync=true handler (manual message fetch) --------------------
+function handleSync(req, res) {
+  const url = new URL(req.url, "http://localhost");
+  const roomId = url.searchParams.get("roomId") || "unknown";
+  const sinceId = parseInt(url.searchParams.get("sinceId") || "0", 10);
+  const room = rooms.get(roomId);
+  const allMsgs = room ? room.messages.filter((m) => m.id > sinceId).reverse() : [];
+  res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-cache" });
+  res.end(JSON.stringify({ messages: allMsgs }));
+}
+
 // --- GET /api/ws handler (SSE stream) --------------------------------------
 function handleSse(req, res) {
   const url = new URL(req.url, "http://localhost");
@@ -419,9 +430,12 @@ app.prepare().then(() => {
     // Intercept /api/ws directly — do NOT forward to Next.js Edge handler
     // because Edge-function module isolation prevents shared in-memory state.
     if (url.pathname === "/api/ws") {
-      console.log(`[server.js] Intercepted /api/ws ${req.method} for room="${url.searchParams.get("roomId")}"`);
       if (req.method === "GET") {
-        handleSse(req, res);
+        if (url.searchParams.get("sync") === "true") {
+          handleSync(req, res);
+        } else {
+          handleSse(req, res);
+        }
       } else if (req.method === "POST") {
         handleHttpPost(req, res);
       } else {
