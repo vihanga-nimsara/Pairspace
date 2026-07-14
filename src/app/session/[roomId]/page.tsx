@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useRoomSocket } from "@/lib/socket-client";
 import { UserPlus, MessageSquare } from "lucide-react";
 
@@ -68,8 +68,9 @@ function ParticipantRow({
   );
 }
 
-export default function SessionPage({ params }: { params: { roomId: string } }) {
-  const { roomId } = params;
+export default function SessionPage() {
+  const params = useParams();
+  const roomId = params?.roomId as string;
   const router = useRouter();
 
   const [activeFile, setActiveFile] = useState("ai_assistant.chat");

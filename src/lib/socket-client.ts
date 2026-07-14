@@ -55,6 +55,27 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
   const cidRef = useRef("");
   const lastMsgIdRef = useRef(0);
 
+  const syncMessages = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/ws?sync=true&roomId=${roomId}&sinceId=${lastMsgIdRef.current}`, { cache: "no-store" });
+      const data = await res.json() as { messages: any[] };
+      if (data.messages && data.messages.length > 0) {
+        setMessages((prev) => {
+          const existing = new Set(prev.map((m: any) => m.id).filter(Boolean));
+          const fresh = data.messages.filter((m: any) => m.id && !existing.has(m.id));
+          if (fresh.length === 0) return prev;
+          for (const m of fresh) {
+            if (m.id > lastMsgIdRef.current) lastMsgIdRef.current = m.id;
+          }
+          return [...prev, ...fresh];
+        });
+        setSyncVer((v) => v + 1);
+      }
+    } catch (e) {
+      console.error("syncMessages error", e);
+    }
+  }, [roomId]);
+
   useEffect(() => {
     if (!name) return;
 
@@ -107,6 +128,14 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
     };
   }, [roomId, name, isHost]);
 
+  // Periodic polling fallback (works even across isolated Edge instances)
+  useEffect(() => {
+    if (!name) return;
+    syncMessages();
+    const id = setInterval(syncMessages, 3000);
+    return () => clearInterval(id);
+  }, [name, syncMessages]);
+
   const sendMessage = useCallback((text: string) => {
     fetch("/api/ws", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "chat:message", roomId, name, text }) }).catch((err) => console.error("sendMessage fetch error", err));
   }, [roomId, name]);
@@ -143,27 +172,6 @@ export function useRoomSocket(roomId: string, name: string, isHost: boolean) {
     signalQueueRef.current = [];
     return events;
   }, []);
-
-  const syncMessages = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/ws?sync=true&roomId=${roomId}&sinceId=${lastMsgIdRef.current}`, { cache: "no-store" });
-      const data = await res.json() as { messages: any[] };
-      if (data.messages && data.messages.length > 0) {
-        setMessages((prev) => {
-          const existing = new Set(prev.map((m: any) => m.id).filter(Boolean));
-          const fresh = data.messages.filter((m: any) => m.id && !existing.has(m.id));
-          if (fresh.length === 0) return prev;
-          for (const m of fresh) {
-            if (m.id > lastMsgIdRef.current) lastMsgIdRef.current = m.id;
-          }
-          return [...prev, ...fresh];
-        });
-        setSyncVer((v) => v + 1);
-      }
-    } catch (e) {
-      console.error("syncMessages error", e);
-    }
-  }, [roomId]);
 
   return {
     participants, messages, clipboardFeed, hostId, kicked, syncVer,

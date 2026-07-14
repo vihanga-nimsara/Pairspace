@@ -219,10 +219,20 @@ function sseSend(controller: ReadableStreamDefaultController, data: unknown) {
   try { controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(data)}\n\n`)); } catch {}
 }
 
-// --- GET: SSE stream --------------------------------------------------------
+// --- GET: sync (JSON) or SSE stream -----------------------------------------
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const roomId = searchParams.get("roomId") || "unknown";
+
+  // Sync endpoint: return new messages as JSON (used by polling fallback)
+  if (searchParams.get("sync") === "true") {
+    const sinceId = parseInt(searchParams.get("sinceId") || "0", 10);
+    const msgs = await getNewMessages(roomId, sinceId);
+    return new Response(JSON.stringify({ messages: msgs }), {
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-cache" },
+    });
+  }
+
   const clientId = searchParams.get("clientId") || crypto.randomUUID();
   const name = searchParams.get("name");
   const isHost = searchParams.get("isHost") === "true";
