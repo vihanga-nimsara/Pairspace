@@ -1,6 +1,6 @@
 {
   "name": "@pairspace/desktop",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "PairSpace desktop - group project hub",
   "main": "./out/main/index.js",
@@ -79,8 +79,7 @@
         "AppImage"
       ],
       "category": "Office",
-      "icon": "build/icon.png",
-      "desktopName": "PairSpace"
+      "icon": "build/icon.png"
     },
     "publish": {
       "provider": "github",
