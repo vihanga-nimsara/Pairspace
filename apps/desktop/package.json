@@ -1,6 +1,6 @@
 {
   "name": "@pairspace/desktop",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "PairSpace desktop - group project hub",
   "main": "./out/main/index.js",
