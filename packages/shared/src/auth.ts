@@ -186,6 +186,8 @@ export type NativeNotification = {
   body: string;
   kind?: "chat" | "dm" | "mail" | "github";
   threadId?: string;
+  /** Show even when the app window is focused (used by the Settings test). */
+  force?: boolean;
 };
 
 export type UpdateState = {

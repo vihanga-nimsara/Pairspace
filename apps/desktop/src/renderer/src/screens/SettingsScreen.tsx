@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Avatar, Button, Icon, Input, Switch } from "@pairspace/ui";
 import type { AuthUser } from "@pairspace/shared";
@@ -334,10 +334,200 @@ function ProfileSettings({ user }: { user: AuthUser }) {
   );
 }
 
+/** Read, downscale and compress a picked image so it fits in localStorage. */
+function readBackgroundImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read that file."));
+    reader.onload = () => {
+      const source = String(reader.result ?? "");
+      const image = new Image();
+      image.onerror = () => reject(new Error("That file is not a readable image."));
+      image.onload = () => {
+        const max = 1920;
+        const scale = Math.min(1, max / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const context = canvas.getContext("2d");
+        if (!context) {
+          resolve(source);
+          return;
+        }
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.84));
+      };
+      image.src = source;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function BackgroundSettings({
+  prefs,
+  setPref,
+}: {
+  prefs: Preferences;
+  setPref: SettingsScreenProps["setPref"];
+}) {
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [url, setUrl] = useState(
+    prefs.backgroundImage.startsWith("data:") ? "" : prefs.backgroundImage,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function applyLink() {
+    const value = url.trim();
+    if (!value) return;
+    if (!/^https?:\/\//i.test(value)) {
+      setError("Paste a full image link starting with https://");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const loaded = await new Promise<boolean>((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve(true);
+      image.onerror = () => resolve(false);
+      image.src = value;
+    });
+    setBusy(false);
+    if (!loaded) {
+      setError("That link could not be loaded. Use the direct image address (for Pinterest: i.pinimg.com/…).");
+      return;
+    }
+    setPref("backgroundImage", value);
+  }
+
+  async function pickFile(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const data = await readBackgroundImage(file);
+      setPref("backgroundImage", data);
+      setUrl("");
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="bg-settings">
+      <div className="bg-settings__row">
+        <Input
+          placeholder="https://i.pinimg.com/…"
+          value={url}
+          onChange={(event) => {
+            setUrl(event.target.value);
+            setError(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") void applyLink();
+          }}
+        />
+        <Button size="sm" loading={busy} disabled={!url.trim()} onClick={() => void applyLink()}>
+          Use link
+        </Button>
+      </div>
+      <div className="bg-settings__row">
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => fileInput.current?.click()}
+        >
+          Upload image
+        </Button>
+        {prefs.backgroundImage ? (
+          <Button
+            size="sm"
+            variant="quiet"
+            onClick={() => {
+              setPref("backgroundImage", "");
+              setUrl("");
+              setError(null);
+            }}
+          >
+            Remove background
+          </Button>
+        ) : null}
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(event) => {
+            void pickFile(event.target.files?.[0]);
+            event.target.value = "";
+          }}
+        />
+      </div>
+      <p className="t-caption" style={{ margin: 0 }}>
+        Paste a direct image link from Pinterest, Unsplash or any image host, or upload a photo.
+        It is blurred behind the app and stays on this device.
+      </p>
+      {prefs.backgroundImage ? (
+        <div
+          className="bg-settings__preview"
+          style={{
+            backgroundImage: `url(${JSON.stringify(prefs.backgroundImage)})`,
+          }}
+        />
+      ) : null}
+      <label className="bg-settings__slider">
+        Blur
+        <input
+          type="range"
+          min={0}
+          max={40}
+          value={prefs.backgroundBlur}
+          onChange={(event) => setPref("backgroundBlur", Number(event.target.value))}
+        />
+        <span>{prefs.backgroundBlur}px</span>
+      </label>
+      <label className="bg-settings__slider">
+        Dim
+        <input
+          type="range"
+          min={0}
+          max={80}
+          value={prefs.backgroundDim}
+          onChange={(event) => setPref("backgroundDim", Number(event.target.value))}
+        />
+        <span>{prefs.backgroundDim}%</span>
+      </label>
+      {error ? <p className="bg-settings__error">{error}</p> : null}
+    </div>
+  );
+}
+
 export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: SettingsScreenProps) {
   const updates = useUpdates();
   const [page, setPage] = useState<Page>("general");
+  const [notifyStatus, setNotifyStatus] = useState<string | null>(null);
   const current = PAGES.find((item) => item.id === page) ?? PAGES[0];
+
+  async function testNotification() {
+    setNotifyStatus("Sending test notification…");
+    try {
+      const shown = await window.pairspace?.notify?.show({
+        title: "PairSpace",
+        body: "Desktop notifications are working.",
+        kind: "chat",
+        force: true,
+      });
+      setNotifyStatus(
+        shown
+          ? "Sent — check your notification centre."
+          : "The system blocked it. Enable notifications for PairSpace in your OS settings.",
+      );
+    } catch {
+      setNotifyStatus("Could not send the notification.");
+    }
+  }
 
   return (
     <div className="settings-screen" data-smoke="settings-screen">
@@ -383,7 +573,7 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
                   {item.label}
                 </button>
               ))}
-              <div className="settings__nav-note">PairSpace 0.1.0</div>
+              <div className="settings__nav-note">PairSpace {updates.current}</div>
             </div>
           </nav>
         </aside>
@@ -506,6 +696,11 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
                     />
                   </div>
                 </section>
+
+                <section>
+                  <div className="settings__section-title">Background</div>
+                  <BackgroundSettings prefs={prefs} setPref={setPref} />
+                </section>
               </>
             ) : null}
 
@@ -536,6 +731,18 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
                         />
                       }
                     />
+                    <Setting
+                      label="Desktop notifications"
+                      description={
+                        notifyStatus ??
+                        "Native OS alerts for new messages and mentions while PairSpace is running."
+                      }
+                      control={
+                        <Button size="sm" variant="secondary" onClick={() => void testNotification()}>
+                          Send test
+                        </Button>
+                      }
+                    />
                   </div>
                 </section>
 
@@ -555,7 +762,8 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
                     />
                   </div>
                   <div className="phase-note">
-                    Notifications are local to this device until the Supabase realtime channel is enabled.
+                    Alerts appear while the app is running. If nothing shows, allow PairSpace in your
+                    OS notification settings and use “Send test”.
                   </div>
                 </section>
               </>

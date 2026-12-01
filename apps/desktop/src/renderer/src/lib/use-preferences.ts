@@ -10,6 +10,12 @@ export type Preferences = {
   uiScale: number;
   theme: "opencode" | "apple-dark";
   font: "inter" | "native";
+  /** Remote URL or data URL for the custom blurred app background. */
+  backgroundImage: string;
+  /** Blur radius in px. */
+  backgroundBlur: number;
+  /** Dark overlay strength, 0–80 (percent). */
+  backgroundDim: number;
 };
 
 const STORAGE_KEY = "pairspace.prefs.v2";
@@ -24,6 +30,9 @@ const DEFAULTS: Preferences = {
   uiScale: 1,
   theme: "opencode",
   font: "inter",
+  backgroundImage: "",
+  backgroundBlur: 28,
+  backgroundDim: 58,
 };
 
 function read(): Preferences {
@@ -37,6 +46,17 @@ function read(): Preferences {
     if (parsed.font !== "inter" && parsed.font !== "native") {
       parsed.font = DEFAULTS.font;
     }
+    if (typeof parsed.backgroundImage !== "string") {
+      parsed.backgroundImage = DEFAULTS.backgroundImage;
+    }
+    if (typeof parsed.backgroundBlur !== "number" || !Number.isFinite(parsed.backgroundBlur)) {
+      parsed.backgroundBlur = DEFAULTS.backgroundBlur;
+    }
+    parsed.backgroundBlur = Math.min(40, Math.max(0, parsed.backgroundBlur));
+    if (typeof parsed.backgroundDim !== "number" || !Number.isFinite(parsed.backgroundDim)) {
+      parsed.backgroundDim = DEFAULTS.backgroundDim;
+    }
+    parsed.backgroundDim = Math.min(80, Math.max(0, parsed.backgroundDim));
     return parsed;
   } catch {
     return DEFAULTS;
@@ -70,6 +90,22 @@ export function usePreferences() {
       // no bridge (browser preview); the preference still applies next launch
     }
   }, [prefs.uiScale, prefs.theme]);
+
+  // Custom background: a fixed, blurred image behind every surface.
+  useEffect(() => {
+    const root = document.documentElement;
+    const image = prefs.backgroundImage.trim();
+    root.dataset.customBg = image ? "true" : "false";
+    if (image) {
+      root.style.setProperty("--custom-bg-image", `url(${JSON.stringify(image)})`);
+      root.style.setProperty("--custom-bg-blur", `${prefs.backgroundBlur}px`);
+      root.style.setProperty("--custom-bg-dim", `${prefs.backgroundDim / 100}`);
+    } else {
+      root.style.removeProperty("--custom-bg-image");
+      root.style.removeProperty("--custom-bg-blur");
+      root.style.removeProperty("--custom-bg-dim");
+    }
+  }, [prefs.backgroundImage, prefs.backgroundBlur, prefs.backgroundDim]);
 
   const setPref = useCallback(
     <K extends keyof Preferences>(key: K, value: Preferences[K]) => {

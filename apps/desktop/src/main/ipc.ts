@@ -1,4 +1,5 @@
-import { BrowserWindow, Notification, ipcMain } from "electron";
+import { BrowserWindow, Notification, ipcMain, nativeImage } from "electron";
+import { join } from "node:path";
 import { authProviderSchema } from "@pairspace/shared";
 import {
   getAuthState,
@@ -110,15 +111,28 @@ export function registerAuthIpc() {
   });
 
   ipcMain.handle("notify:show", (event, input: unknown) => {
-    const win = BrowserWindow.fromWebContents(event.sender);
-    if (!win || win.isFocused()) return false;
-    if (!Notification.isSupported()) return false;
-    const value = input as { title?: unknown; body?: unknown; kind?: unknown; threadId?: unknown } | null;
+    const value = input as
+      | { title?: unknown; body?: unknown; kind?: unknown; threadId?: unknown; force?: unknown }
+      | null;
     if (!value || typeof value.title !== "string" || typeof value.body !== "string") return false;
+
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win) {
+      console.warn("[notify] no window for notification");
+      return false;
+    }
+    if (!Notification.isSupported()) {
+      console.warn("[notify] native notifications are not supported on this system");
+      return false;
+    }
+
+    const icon = nativeImage.createFromPath(join(__dirname, "../../build/icon.png"));
     const notification = new Notification({
       title: value.title.slice(0, 120),
       body: value.body.slice(0, 300),
       silent: false,
+      ...(icon.isEmpty() ? {} : { icon }),
+      ...(process.platform === "win32" ? { timeoutType: "default" as const } : {}),
     });
     notification.on("click", () => {
       if (win.isDestroyed()) return;
@@ -131,6 +145,9 @@ export function registerAuthIpc() {
         kind: typeof value.kind === "string" ? value.kind : "chat",
         threadId: typeof value.threadId === "string" ? value.threadId : undefined,
       });
+    });
+    notification.on("failed", (_event, error) => {
+      console.warn("[notify] native notification failed", error);
     });
     notification.show();
     return true;

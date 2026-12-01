@@ -315,7 +315,11 @@ export function useDirectChat(auth: AuthState): DirectChatState {
               }
             }
 
-            if (!focused) {
+            const viewingThread =
+              focused &&
+              meta.activeId === message.threadId &&
+              document.documentElement.dataset.chatView === "direct";
+            if (!viewingThread) {
               void window.pairspace?.notify?.show({
                 title: thread.other.name,
                 body: message.body.slice(0, 200),

@@ -276,7 +276,12 @@ export default function App() {
     const me = auth.user.id;
     if (last.authorId === me) return;
     if (me === "00000000-0000-4000-8000-000000000000" && last.authorId === "vihanga") return;
-    if (!document.hidden && document.hasFocus()) return;
+    // Only stay quiet when the project feed is the thing on screen.
+    const viewingFeed =
+      document.documentElement.dataset.chatView === "project" &&
+      !document.hidden &&
+      document.hasFocus();
+    if (viewingFeed) return;
     const author = hub.workspace.members.find((member) => member.id === last.authorId)?.name ?? "Teammate";
     void window.pairspace?.notify?.show({
       title: hub.workspace.name,
@@ -307,6 +312,12 @@ export default function App() {
       hub.setUnread(0);
     }
   }, [tab, chatMode, settingsOpen, overview, hub.messages.length, hub.setUnread]);
+
+  // Let notification code know which conversation is actually on screen.
+  useEffect(() => {
+    document.documentElement.dataset.chatView =
+      tab === "chat" && !settingsOpen && !overview ? chatMode : "";
+  }, [tab, chatMode, settingsOpen, overview]);
 
   // pairspace://join/<code> from the invite page opens the join dialog.
   useEffect(() => {
