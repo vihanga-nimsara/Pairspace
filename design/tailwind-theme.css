@@ -1,0 +1,169 @@
+/* =============================================================================
+   PairSpace - Tailwind 4 theme
+   Mirrors design/tokens.css (values measured from the OpenCode desktop app).
+   The app itself is mostly class-driven; this exists for utility use and for
+   the InputBar component, which is written with Tailwind utilities.
+============================================================================= */
+
+@theme {
+  /* ---- Fonts ------------------------------------------------------------- */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* ---- Surfaces ---------------------------------------------------------- */
+  --color-bg: #000000;
+  --color-bg-deep: #000000;
+  --color-bg-base: #161616;
+  --color-input: #0a0a0a;
+  --color-float: #161616;
+
+  --color-surface: rgba(255, 255, 255, 0.06);
+  --color-surface-hover: rgba(255, 255, 255, 0.06);
+  --color-surface-active: rgba(255, 255, 255, 0.10);
+  --color-surface-raised: #161616;
+  --color-surface-raised-hover: #1f1f1f;
+  --color-surface-raised-active: #292929;
+  --color-surface-strong: #3a3a3a;
+
+  /* ---- Foreground -------------------------------------------------------- */
+  --color-fg: #fafafa;
+  --color-fg-base: #fafafa;
+  --color-fg-muted: #aeaeae;
+  --color-fg-weak: #aeaeae;
+  --color-fg-faint: #808080;
+  --color-fg-disabled: #5c5c5c;
+  --color-fg-inverse: #000000;
+
+  /* ---- Interactive ------------------------------------------------------- */
+  --color-accent: #a2bcff;
+  --color-accent-solid: #3b5cf6;
+  --color-accent-hover: #4a6bff;
+  --color-brand: #f799c6;
+
+  /* ---- Buttons ----------------------------------------------------------- */
+  --color-button-primary: #fafafa;
+  --color-button-primary-text: #000000;
+  --color-button-secondary: rgba(255, 255, 255, 0.06);
+
+  /* ---- State ------------------------------------------------------------- */
+  --color-success: #6bd586;
+  --color-warning: #f2cf76;
+  --color-error: #f17471;
+  --color-info: #65d9eb;
+
+  /* ---- Lines ------------------------------------------------------------- */
+  --color-line: rgba(255, 255, 255, 0.10);
+  --color-line-weak: rgba(255, 255, 255, 0.08);
+  --color-line-weaker: rgba(255, 255, 255, 0.06);
+  --color-line-strong: rgba(255, 255, 255, 0.20);
+  --color-line-focus: #7698fd;
+
+  /* ---- Type -------------------------------------------------------------- */
+  --text-xs: 11px;
+  --text-xs--line-height: 15px;
+  --text-sm: 12px;
+  --text-sm--line-height: 16px;
+  --text-base: 13px;
+  --text-base--line-height: 20px;
+  --text-lg: 16px;
+  --text-lg--line-height: 22px;
+  --text-xl: 20px;
+  --text-xl--line-height: 26px;
+  --text-xl--letter-spacing: -0.2px;
+
+  --font-weight-regular: 440;
+  --font-weight-medium: 530;
+  --font-weight-bold: 670;
+
+  --tracking-normal: 0px;
+  --tracking-tight: -0.04px;
+
+  /* ---- Radius ------------------------------------------------------------ */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 16px;
+
+  /* ---- Elevation --------------------------------------------------------- */
+  --shadow-xs:
+    0 1px 2px 0 rgba(0, 0, 0, 0.4),
+    0 0 0 0.5px rgba(255, 255, 255, 0.20),
+    0 -0.5px 0 0 rgba(255, 255, 255, 0.10);
+  --shadow-md:
+    0 8px 16px 0 rgba(0, 0, 0, 0.3),
+    0 4px 8px 0 rgba(0, 0, 0, 0.3),
+    0 0 0 0.5px rgba(255, 255, 255, 0.16);
+  --shadow-lg:
+    0 16px 32px 0 rgba(0, 0, 0, 0.3),
+    0 8px 16px 0 rgba(0, 0, 0, 0.3),
+    0 0 0 0.5px rgba(255, 255, 255, 0.16);
+  --shadow-menu: var(--shadow-md);
+  --shadow-dialog: var(--shadow-lg);
+
+  /* ---- Motion ------------------------------------------------------------ */
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* ---- Layout ------------------------------------------------------------ */
+  --container-sidebar: 256px;
+  --container-thread: 720px;
+}
+
+:root {
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 240ms;
+
+  --topbar-height: 40px;
+  --tabs-height: 32px;
+  --control-sm: 24px;
+  --control-md: 28px;
+  --control-lg: 32px;
+
+  --z-sticky: 10;
+  --z-overlay: 100;
+  --z-menu: 200;
+  --z-dialog: 300;
+  --z-toast: 400;
+  --z-tooltip: 500;
+}
+
+@layer base {
+  html {
+    background: #000000;
+    color-scheme: dark;
+  }
+
+  body {
+    background: #000000;
+    color: #fafafa;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 20px;
+    letter-spacing: -0.04px;
+    font-weight: 440;
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: rgba(118, 152, 253, 0.35);
+    color: #ffffff;
+  }
+
+  :focus-visible {
+    outline: 2px solid #7698fd;
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: #48484a;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: #5c5c5c; background-clip: padding-box; }
+}

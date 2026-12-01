@@ -6,3 +6,8 @@ dev.db
 .DS_Store
 
 .vercel
+
+# Desktop build output and local installers
+apps/desktop/out
+apps/desktop/release
+

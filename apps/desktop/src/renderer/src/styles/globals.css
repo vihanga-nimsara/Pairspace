@@ -1,0 +1,28 @@
+@import "tailwindcss";
+@import "../../../../../../design/tailwind-theme.css";
+@import "../../../../../../design/tokens.css";
+
+/* The app is always dark; `dark:` utilities key off this class. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* The UI package is a workspace symlink; make sure Tailwind scans it too. */
+@source "../../../../../../packages/ui/src";
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+#root {
+  background: var(--bg-frame);
+}
+
+.phase-note {
+  border: 1px dashed var(--border-weaker);
+  border-radius: var(--radius-md);
+  padding: 10px;
+  color: var(--text-weak);
+  font-size: var(--text-sm);
+  line-height: var(--leading-large);
+}
