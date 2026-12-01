@@ -8,7 +8,6 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@pairspace/ui";
-import logo from "../assets/logo.png";
 import wordmark from "../assets/wordmark.png";
 
 export type TitleBarActions = {
@@ -105,7 +104,6 @@ export function TitleBar({
         ) : null}
 
         <span className="titlebar__brand">
-          <img className="titlebar__logo" src={logo} alt="" />
           <img className="titlebar__wordmark" src={wordmark} alt="PairSpace" />
         </span>
         <span className="titlebar__sep">/</span>
