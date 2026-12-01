@@ -35,6 +35,9 @@ jobs:
       - run: npm ci
 
       - run: npm run desktop:build
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
 
       - name: Publish installer + update metadata
         working-directory: apps/desktop
