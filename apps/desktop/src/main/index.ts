@@ -1,5 +1,5 @@
 import { app, BrowserWindow, clipboard, ClipboardItem, Menu, shell } from "electron";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { initAuth } from "./auth";
 import { registerAuthIpc, registerWindowIpc } from "./ipc";
 import { bindUpdateWindow, registerUpdater } from "./updater";
@@ -8,6 +8,68 @@ const isMac = process.platform === "darwin";
 const isDev = !app.isPackaged;
 
 let mainWindow: BrowserWindow | null = null;
+let pendingJoinCode: string | null = null;
+
+/** Accepts pairspace://join/<code> and pairspace:///join/<code>. */
+function joinCodeFromUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "pairspace:") return null;
+    const parts = [url.hostname, ...url.pathname.split("/")].filter(Boolean);
+    const at = parts.findIndex((part) => part.toLowerCase() === "join");
+    const raw = at >= 0 ? parts[at + 1] : parts[parts.length - 1];
+    if (!raw) return null;
+    return decodeURIComponent(raw).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function joinCodeFromArgs(argv: string[]): string | null {
+  for (const arg of argv) {
+    if (arg.toLowerCase().startsWith("pairspace://")) {
+      const code = joinCodeFromUrl(arg);
+      if (code) return code;
+    }
+  }
+  return null;
+}
+
+function focusWindow() {
+  const win = BrowserWindow.getAllWindows()[0] ?? mainWindow;
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function deliverJoinCode(code: string) {
+  const win = mainWindow;
+  if (!win || win.webContents.isLoading()) {
+    pendingJoinCode = code;
+    return;
+  }
+  win.webContents.send("join:code", code);
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+}
+
+app.on("second-instance", (_event, argv) => {
+  focusWindow();
+  const code = joinCodeFromArgs(argv);
+  if (code) deliverJoinCode(code);
+});
+
+app.on("open-url", (event, url) => {
+  event.preventDefault();
+  const code = joinCodeFromUrl(url);
+  if (!code) return;
+  focusWindow();
+  deliverJoinCode(code);
+});
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -17,6 +79,7 @@ function createWindow() {
     minHeight: 680,
     show: false,
     backgroundColor: "#000000",
+    ...(isDev ? { icon: join(__dirname, "../../build/icon.png") } : {}),
     ...(isMac
       ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 14, y: 12 } }
       : { frame: false }),
@@ -31,6 +94,12 @@ function createWindow() {
 
   mainWindow.setMenuBarVisibility(false);
   mainWindow.once("ready-to-show", () => mainWindow?.show());
+
+  mainWindow.webContents.on("did-finish-load", () => {
+    const initial = pendingJoinCode ?? joinCodeFromArgs(process.argv);
+    pendingJoinCode = null;
+    if (initial) mainWindow?.webContents.send("join:code", initial);
+  });
 
   mainWindow.on("maximize", () => mainWindow?.webContents.send("window:maximized", true));
   mainWindow.on("unmaximize", () => mainWindow?.webContents.send("window:maximized", false));
@@ -173,6 +242,15 @@ function createWindow() {
 app.setAppUserModelId("ai.pairspace.desktop");
 
 app.whenReady().then(() => {
+  // pairspace://join/<code> links open the installed app from the invite page.
+  if (process.defaultApp) {
+    if (process.argv.length >= 2) {
+      app.setAsDefaultProtocolClient("pairspace", process.execPath, [resolve(process.argv[1])]);
+    }
+  } else {
+    app.setAsDefaultProtocolClient("pairspace");
+  }
+
   Menu.setApplicationMenu(null);
   registerWindowIpc();
   registerAuthIpc();

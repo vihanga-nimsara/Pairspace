@@ -3,6 +3,7 @@ import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import {
   FILES,
   FILE_COMMENTS,
+  INVITE_HOST,
   MEETINGS,
   MESSAGES,
   MILESTONES,
@@ -667,7 +668,7 @@ function mapWorkspace(row: any): Workspace {
     code: row.code,
     deadline: row.deadline,
     members: members.length ? members : [{ id: "vihanga", name: "Vihanga Nimsara", initials: "VN", hue: "#3b5cf6", role: "Lead", online: true }],
-    invite: `pairspace.app/join/${row.code}`,
+    invite: `${INVITE_HOST}/join/${row.code}`,
     repo: repoRow
       ? {
           owner: repoRow.owner,

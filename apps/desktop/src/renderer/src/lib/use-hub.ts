@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import {
   FILES,
   FILE_COMMENTS,
+  INVITE_HOST,
   MEETINGS,
   MESSAGES,
   MILESTONES,
@@ -286,7 +287,7 @@ export function useHub() {
       code: code || "new-group",
       deadline: input.deadline,
       members: WORKSPACES[0].members.slice(0, 1),
-      invite: `pairspace.app/join/${code || "new-group"}`,
+      invite: `${INVITE_HOST}/join/${code || "new-group"}`,
       repo: null,
     };
     setWorkspaces((current) => [...current, workspace]);

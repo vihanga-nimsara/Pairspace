@@ -88,6 +88,15 @@ const bridge: PairSpaceBridge = {
       };
     },
   },
+  join: {
+    onCode: (listener: (code: string) => void) => {
+      const handler = (_event: unknown, code: string) => listener(code);
+      ipcRenderer.on("join:code", handler);
+      return () => {
+        ipcRenderer.off("join:code", handler);
+      };
+    },
+  },
   updates: {
     state: () => ipcRenderer.invoke("updates:state") as Promise<UpdateState>,
     check: () => ipcRenderer.invoke("updates:check") as Promise<void>,

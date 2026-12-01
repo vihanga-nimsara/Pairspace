@@ -8,6 +8,13 @@ export type Member = {
   avatarUrl?: string | null;
 };
 
+/** Public invite landing page, hosted on Vercel. */
+export const INVITE_HOST = "pairspace-gamma.vercel.app";
+
+export function inviteUrl(code: string) {
+  return `https://${INVITE_HOST}/join/${encodeURIComponent(code.trim())}`;
+}
+
 export type Workspace = {
   id: string;
   name: string;
@@ -137,7 +144,7 @@ export const WORKSPACES: Workspace[] = [
     code: "mob-3402",
     deadline: "2026-12-12",
     members: MEMBERS,
-    invite: "pairspace.app/join/mob-3402",
+    invite: `${INVITE_HOST}/join/mob-3402`,
     repo: {
       owner: "pairspace",
       name: "mobile-app",
@@ -154,7 +161,7 @@ export const WORKSPACES: Workspace[] = [
     code: "ds-2100",
     deadline: "2026-11-28",
     members: MEMBERS.slice(0, 3),
-    invite: "pairspace.app/join/ds-2100",
+    invite: `${INVITE_HOST}/join/ds-2100`,
     repo: {
       owner: "vihanga",
       name: "campus-data-viz",
@@ -171,7 +178,7 @@ export const WORKSPACES: Workspace[] = [
     code: "ph-1180",
     deadline: "2026-12-02",
     members: [MEMBERS[0], MEMBERS[3]],
-    invite: "pairspace.app/join/ph-1180",
+    invite: `${INVITE_HOST}/join/ph-1180`,
     repo: null,
   },
 ];

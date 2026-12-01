@@ -9,6 +9,7 @@ import {
   MenuTrigger,
 } from "@pairspace/ui";
 import logo from "../assets/logo.png";
+import wordmark from "../assets/wordmark.png";
 
 export type TitleBarActions = {
   onHome: () => void;
@@ -104,8 +105,8 @@ export function TitleBar({
         ) : null}
 
         <span className="titlebar__brand">
-          <img className="titlebar__logo" src={logo} alt="PairSpace" />
-          <span>PairSpace</span>
+          <img className="titlebar__logo" src={logo} alt="" />
+          <img className="titlebar__wordmark" src={wordmark} alt="PairSpace" />
         </span>
         <span className="titlebar__sep">/</span>
         <span className="titlebar__title t-truncate">{title}</span>

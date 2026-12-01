@@ -34,7 +34,15 @@ import { useGithubActivity } from "./lib/use-github-activity";
 import { useGmail } from "./lib/use-gmail";
 import { useDirectChat } from "./lib/use-direct-chat";
 import { isSupabaseConfigured } from "./lib/supabase";
-import { MEMBER_BY_ID, daysUntil, dueLabel, formatDeadline, mentionName, timeAgo } from "./lib/hub";
+import {
+  MEMBER_BY_ID,
+  daysUntil,
+  dueLabel,
+  formatDeadline,
+  inviteUrl,
+  mentionName,
+  timeAgo,
+} from "./lib/hub";
 import { BoardPanel } from "./panels/BoardPanel";
 import { FilesPanel } from "./panels/FilesPanel";
 import { ChatPanel } from "./panels/ChatPanel";
@@ -299,6 +307,20 @@ export default function App() {
       hub.setUnread(0);
     }
   }, [tab, chatMode, settingsOpen, overview, hub.messages.length, hub.setUnread]);
+
+  // pairspace://join/<code> from the invite page opens the join dialog.
+  useEffect(() => {
+    const off = window.pairspace?.join?.onCode((code) => {
+      const clean = code.trim();
+      if (!clean) return;
+      setJoinCode(clean);
+      setJoinError(null);
+      setJoinOpen(true);
+      setOverview(false);
+      setSettingsOpen(false);
+    });
+    return off;
+  }, []);
 
   if (auth.status === "loading") {
     return (
@@ -847,7 +869,7 @@ export default function App() {
               <span className="field__label">Invite link or code</span>
               <Input
                 autoFocus
-                placeholder="https://pairspace.app/join/my-first-pro-41fb or my-first-pro-41fb"
+                placeholder="https://pairspace-gamma.vercel.app/join/my-first-pro-41fb or my-first-pro-41fb"
                 value={joinCode}
                 onChange={(event) => {
                   setJoinCode(event.target.value);
@@ -872,7 +894,7 @@ export default function App() {
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
         <DialogContent
           title={`Invite to ${hub.workspace.name}`}
-          description="Share this code. On the other device, open Join project in the sidebar and paste it."
+          description="Send this link. It opens the PairSpace invite page with the code and a button back into the app."
           footer={
             <>
               <DialogClose asChild>
@@ -880,14 +902,27 @@ export default function App() {
               </DialogClose>
               <Button
                 size="sm"
-                onClick={() => void navigator.clipboard.writeText(hub.workspace.code)}
+                onClick={() => void navigator.clipboard.writeText(inviteUrl(hub.workspace.code))}
               >
-                Copy code
+                Copy link
               </Button>
             </>
           }
         >
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div className="field">
+              <span className="field__label">Invite link</span>
+              <div className="copy-row">
+                <InlineCode>{inviteUrl(hub.workspace.code)}</InlineCode>
+                <IconButton
+                  label="Copy invite link"
+                  size="sm"
+                  onClick={() => void navigator.clipboard.writeText(inviteUrl(hub.workspace.code))}
+                >
+                  <Icon name="link" size={14} />
+                </IconButton>
+              </div>
+            </div>
             <div className="field">
               <span className="field__label">Join code</span>
               <div className="copy-row">

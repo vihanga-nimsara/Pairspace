@@ -266,6 +266,10 @@ export type PairSpaceBridge = {
     show(input: NativeNotification): Promise<boolean>;
     onOpen(listener: (input: NativeNotification) => void): () => void;
   };
+  /** Deep links such as pairspace://join/<code> from the invite page. */
+  join: {
+    onCode(listener: (code: string) => void): () => void;
+  };
   updates: {
     state(): Promise<UpdateState>;
     check(): Promise<void>;
