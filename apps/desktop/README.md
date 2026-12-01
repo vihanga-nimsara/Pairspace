@@ -176,6 +176,10 @@ Studios (21st.dev).
   realtime and storage uploads.
 - GitHub sign-in imports the contribution calendar, repositories and recent commits; the provider
   token stays in main and the summary is cached for five minutes.
-- Not built: invite acceptance screen, notifications centre, installer and auto-update.
+- Packaging uses `electron-builder`: NSIS on Windows, DMG/ZIP on macOS, AppImage on Linux. Pushing a
+  `v*` tag triggers `.github/workflows/release.yml`, which publishes installers and update metadata.
+  `electron-updater` checks GitHub releases on launch and every six hours; Settings ? About can check
+  and restart. Native OS notifications cover new project messages and direct messages.
+- Not built: a dedicated invite acceptance screen.
 
 See `docs/PLAN.md` and `supabase/README.md` for the sequence and database steps.

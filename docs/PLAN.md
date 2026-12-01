@@ -69,7 +69,7 @@ Files:
 | Backend | Supabase Postgres, Auth, Realtime and Storage. |
 | Schema | SQL migration in `supabase/migrations/0001_init.sql`, RLS on every table, policy test in `supabase/tests/rls.sql`. |
 | Auth | GitHub / Google OAuth with PKCE + loopback on `127.0.0.1:53682`; email six-digit OTP. Tokens only in main, encrypted with `safeStorage`. |
-| Packaging | `electron-builder` later; no installer yet. |
+| Packaging | `electron-builder` NSIS / DMG + ZIP / AppImage; GitHub Releases + `electron-updater`. |
 
 There is no AI provider, no edge function proxy and no GitHub App integration in this product.
 
@@ -334,7 +334,7 @@ supabase db push
 | 3 | Supabase schema + RLS + report view | Live; RLS test passes on `shbkpqqpmllhognnaixv` |
 | 4 | Wire renderer to Supabase (queries, realtime, storage uploads) | Live on `shbkpqqpmllhognnaixv`; remote write/storage smoke passes |
 | 5 | PDF export polish, invite acceptance screen, notifications centre | Next |
-| 6 | Packaging (NSIS), updater, CI release workflow | Later |
+| 6 | Packaging (NSIS), updater, CI release workflow | Done; `v0.1.0` workflow |
 
 The renderer switches to the live Supabase project when credentials are present and a real user is
 signed in; the dev admin and the signed-out preview keep deterministic demo data from `lib/hub.ts`.
