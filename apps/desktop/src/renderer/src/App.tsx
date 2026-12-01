@@ -660,7 +660,12 @@ export default function App() {
 
                 <div className="avatar-stack" aria-label="Project members">
                   {hub.workspace.members.map((member) => (
-                    <Avatar key={member.id} name={member.name} size="sm" />
+                    <Avatar
+                      key={member.id}
+                      name={member.name}
+                      src={member.avatarUrl}
+                      size="sm"
+                    />
                   ))}
                 </div>
 

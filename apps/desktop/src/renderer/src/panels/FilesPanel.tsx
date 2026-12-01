@@ -24,6 +24,53 @@ import type { Hub } from "../lib/use-hub";
 
 type LinkProvider = "drive" | "github";
 
+type ParsedLink = {
+  host: string;
+  path: string;
+  fileName: string;
+};
+
+function isHttpUrl(value: string | null | undefined): value is string {
+  return Boolean(value && /^https?:\/\//i.test(value.trim()));
+}
+
+function parseLink(value: string | null | undefined): ParsedLink | null {
+  if (!isHttpUrl(value)) return null;
+  try {
+    const url = new URL(value.trim());
+    const segments = url.pathname.split("/").filter(Boolean);
+    const last = segments[segments.length - 1] ?? "";
+    let fileName = "";
+    try {
+      fileName = decodeURIComponent(last);
+    } catch {
+      fileName = last;
+    }
+    return {
+      host: url.hostname.replace(/^www\./i, ""),
+      path: decodeURIComponent(url.pathname),
+      fileName,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function linkFor(file: FileItem): string | null {
+  if (isHttpUrl(file.externalUrl)) return file.externalUrl.trim();
+  // Older rows stored the URL in the first version note.
+  if (file.kind === "drive" || file.kind === "github") {
+    const note = file.versions[0]?.note;
+    return isHttpUrl(note) ? note.trim() : null;
+  }
+  return null;
+}
+
+function openExternal(url: string) {
+  // The main process turns window.open into the system browser.
+  window.open(url, "_blank");
+}
+
 function LinkDialog({
   provider,
   hub,
@@ -36,10 +83,16 @@ function LinkDialog({
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const isDrive = provider === "drive";
+  const preview = parseLink(url);
+  const title = name.trim() || preview?.fileName || "";
 
   function submit() {
-    if (!provider || !name.trim() || !url.trim()) return;
-    hub.addLinkFile({ name: name.trim(), provider, url: url.trim() });
+    if (!provider || !isHttpUrl(url)) return;
+    hub.addLinkFile({
+      name: title || "Untitled link",
+      provider,
+      url: url.trim(),
+    });
     onClose();
   }
 
@@ -57,7 +110,7 @@ function LinkDialog({
             <DialogClose asChild>
               <Button variant="secondary" size="sm">Cancel</Button>
             </DialogClose>
-            <Button size="sm" disabled={!name.trim() || !url.trim()} onClick={submit}>
+            <Button size="sm" disabled={!isHttpUrl(url)} onClick={submit}>
               Add link
             </Button>
           </>
@@ -65,17 +118,9 @@ function LinkDialog({
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <label className="field">
-            <span className="field__label">Name</span>
-            <Input
-              autoFocus
-              placeholder={isDrive ? "Shared research folder" : "pairspace/mobile-app"}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-          <label className="field">
             <span className="field__label">URL</span>
             <Input
+              autoFocus
               placeholder={isDrive ? "https://drive.google.com/…" : "https://github.com/…"}
               value={url}
               onChange={(event) => setUrl(event.target.value)}
@@ -84,6 +129,35 @@ function LinkDialog({
               }}
             />
           </label>
+          <label className="field">
+            <span className="field__label">Name (optional)</span>
+            <Input
+              placeholder={preview?.fileName || (isDrive ? "Shared research folder" : "pairspace/mobile-app")}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </label>
+          {preview ? (
+            <div className="link-preview">
+              <span className="link-preview__icon">
+                <Icon name={isDrive ? "cloud" : "github"} size={18} />
+              </span>
+              <div className="link-preview__body">
+                <div className="link-preview__title t-truncate">{title}</div>
+                <div className="link-preview__url t-truncate">
+                  {preview.host}
+                  {preview.path}
+                </div>
+                <div className="link-preview__meta">
+                  {isDrive ? "Google Drive link" : "GitHub link"} · opens in your browser
+                </div>
+              </div>
+            </div>
+          ) : url.trim() ? (
+            <p className="t-caption" style={{ margin: 0, color: "var(--error)" }}>
+              Paste a full link starting with https://
+            </p>
+          ) : null}
           <p className="t-caption" style={{ margin: 0 }}>
             Only the link is stored. PairSpace never uploads Drive or GitHub content.
           </p>
@@ -98,6 +172,9 @@ function FileViewer({ file, hub, onClose }: { file: FileItem; hub: Hub; onClose:
   const comments = hub.fileComments.filter((entry) => entry.fileId === file.id);
   const kind = FILE_KINDS[file.kind as keyof typeof FILE_KINDS];
   const owner = resolveMember(hub.workspace.members, file.owner);
+  const link = linkFor(file);
+  const parsed = parseLink(link);
+  const isLink = Boolean(link) || file.kind === "drive" || file.kind === "github";
 
   function send() {
     if (!comment.trim()) return;
@@ -122,6 +199,40 @@ function FileViewer({ file, hub, onClose }: { file: FileItem; hub: Hub; onClose:
           </>
         }
       >
+        {link && parsed ? (
+          <div className="link-preview">
+            <span className="link-preview__icon">
+              <Icon
+                name={file.kind === "github" ? "github" : file.kind === "drive" ? "cloud" : "link"}
+                size={18}
+              />
+            </span>
+            <div className="link-preview__body">
+              <div className="link-preview__title t-truncate">{file.name}</div>
+              <div className="link-preview__url t-truncate">
+                {parsed.host}
+                {parsed.path}
+              </div>
+              <div className="link-preview__meta">
+                {file.kind === "github"
+                  ? "GitHub link"
+                  : file.kind === "drive"
+                    ? "Google Drive link"
+                    : "External link"}{" "}
+                · opens in your browser
+              </div>
+            </div>
+            <Button
+              size="sm"
+              leading={<Icon name="external" size={13} />}
+              onClick={() => openExternal(link)}
+            >
+              Open
+            </Button>
+          </div>
+        ) : null}
+
+        {!isLink ? (
         <div className="versions">
           {file.versions.map((version, index) => (
             <div key={version.id} className="version" data-current={index === 0}>
@@ -139,12 +250,17 @@ function FileViewer({ file, hub, onClose }: { file: FileItem; hub: Hub; onClose:
             </div>
           ))}
         </div>
+        ) : null}
 
         <div className="comments">
           <div className="t-label">Comments · {comments.length}</div>
           {comments.map((entry) => (
             <div key={entry.id} className="comment">
-              <Avatar name={resolveMember(hub.workspace.members, entry.author)?.name ?? entry.author} size="sm" />
+              <Avatar
+                name={resolveMember(hub.workspace.members, entry.author)?.name ?? entry.author}
+                src={resolveMember(hub.workspace.members, entry.author)?.avatarUrl}
+                size="sm"
+              />
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div className="comment__meta">
                   <span className="comment__author">{resolveMember(hub.workspace.members, entry.author)?.name ?? entry.author}</span>
@@ -276,8 +392,21 @@ export function FilesPanel({ hub }: { hub: Hub }) {
             {visible.map((file) => {
               const kind = FILE_KINDS[file.kind as keyof typeof FILE_KINDS];
               const owner = resolveMember(hub.workspace.members, file.owner);
+              const linkUrl = linkFor(file);
               return (
-                <button key={file.id} type="button" className="file-row" onClick={() => setViewerId(file.id)}>
+                <div
+                  key={file.id}
+                  role="button"
+                  tabIndex={0}
+                  className="file-row"
+                  onClick={() => setViewerId(file.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      setViewerId(file.id);
+                    }
+                  }}
+                >
                   <span className="file-row__icon">
                     <Icon name={kind.icon} size={16} />
                   </span>
@@ -293,12 +422,32 @@ export function FilesPanel({ hub }: { hub: Hub }) {
                         <Icon name="message" size={12} /> {file.comments}
                       </span>
                     ) : null}
-                    <span className="file-stat" title={`${file.versions.length} versions`}>
-                      <Icon name="branch" size={12} /> {file.versions.length}
-                    </span>
-                    <Icon name={file.kind === "github" ? "github" : file.kind === "drive" ? "external" : "chevron-right"} size={14} />
+                    {linkUrl ? (
+                      <span className="file-stat" title="External link">
+                        <Icon name="link" size={12} /> Link
+                      </span>
+                    ) : (
+                      <span className="file-stat" title={`${file.versions.length} versions`}>
+                        <Icon name="branch" size={12} /> {file.versions.length}
+                      </span>
+                    )}
+                    {linkUrl ? (
+                      <button
+                        type="button"
+                        className="file-row__open"
+                        aria-label={`Open ${file.name} in browser`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openExternal(linkUrl);
+                        }}
+                      >
+                        <Icon name="external" size={13} />
+                      </button>
+                    ) : (
+                      <Icon name="chevron-right" size={14} />
+                    )}
                   </span>
-                </button>
+                </div>
               );
             })}
 

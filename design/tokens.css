@@ -4891,3 +4891,60 @@ html[data-font='native'] {
   line-height: 17px;
   white-space: pre-wrap;
 }
+
+/* File link preview (Drive / GitHub / any URL) */
+.link-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 1px var(--border-weaker);
+}
+.link-preview__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.link-preview__body {
+  min-width: 0;
+  flex: 1;
+}
+.link-preview__title {
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--text);
+}
+.link-preview__url {
+  margin-top: 1px;
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+.link-preview__meta {
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--text-subdued);
+}
+.file-row__open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.file-row__open:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}

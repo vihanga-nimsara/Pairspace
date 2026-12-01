@@ -232,6 +232,7 @@ export function useHub() {
           updated: "Just now",
           size: input.provider === "drive" ? "Google Drive" : "GitHub",
           comments: 0,
+          externalUrl: input.url,
           versions: [
             {
               id: `v${Date.now()}`,

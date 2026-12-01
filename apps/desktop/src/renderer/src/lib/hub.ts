@@ -5,6 +5,7 @@ export type Member = {
   hue: string;
   role: string;
   online?: boolean;
+  avatarUrl?: string | null;
 };
 
 export type Workspace = {
@@ -80,6 +81,8 @@ export type FileItem = {
   size: string;
   comments: number;
   versions: FileVersion[];
+  /** External link (Drive, GitHub or any URL) for link entries. */
+  externalUrl?: string | null;
   /** Raw bytes for the live upload path; never persisted or rendered. */
   upload?: File;
 };

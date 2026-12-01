@@ -172,7 +172,12 @@ function MeetingCard({ meeting, hub }: { meeting: Meeting; hub: Hub }) {
 
         <div className="meeting__avatars avatar-stack" aria-label="Attendees">
           {meeting.attendees.map((id) => (
-            <Avatar key={id} name={resolveMember(hub.workspace.members, id)?.name ?? id} size="sm" />
+            <Avatar
+              key={id}
+              name={resolveMember(hub.workspace.members, id)?.name ?? id}
+              src={resolveMember(hub.workspace.members, id)?.avatarUrl}
+              size="sm"
+            />
           ))}
         </div>
 

@@ -298,7 +298,11 @@ export function BoardPanel({ hub }: { hub: Hub }) {
                         ) : null}
 
                         <footer className="task__foot">
-                          <Avatar name={member?.name ?? "Unassigned"} size="sm" />
+                          <Avatar
+                            name={member?.name ?? "Unassigned"}
+                            src={member?.avatarUrl}
+                            size="sm"
+                          />
                           <span>{member?.name.split(" ")[0] ?? "Unassigned"}</span>
                           {task.column === "done" ? (
                             <span className="task__due" data-complete="true" title={`Completed · due ${task.due}`}>

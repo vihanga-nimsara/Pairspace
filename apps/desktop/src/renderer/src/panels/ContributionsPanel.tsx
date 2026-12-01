@@ -305,7 +305,7 @@ function MemberCard({ row, max }: { row: Contribution; max: Record<string, numbe
   return (
     <div className="contrib">
       <div className="contrib__head">
-        <Avatar name={row.member.name} />
+        <Avatar name={row.member.name} src={row.member.avatarUrl} />
         <div style={{ minWidth: 0 }}>
           <div className="contrib__name">{row.member.name}</div>
           <div className="contrib__role">

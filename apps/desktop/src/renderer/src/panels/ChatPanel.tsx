@@ -86,7 +86,7 @@ export function ChatPanel({
         {mode === "project" ? (
           <div className="avatar-stack" aria-label="Project members">
             {hub.workspace.members.map((member) => (
-              <Avatar key={member.id} name={member.name} size="sm" />
+              <Avatar key={member.id} name={member.name} src={member.avatarUrl} size="sm" />
             ))}
           </div>
         ) : null}
@@ -106,7 +106,11 @@ export function ChatPanel({
                 return (
                   <div key={message.id} className="msg" data-own={isMe}>
                     <div className="msg__avatar">
-                      <Avatar name={author?.name ?? "Member"} size="sm" />
+                      <Avatar
+                        name={author?.name ?? "Member"}
+                        src={author?.avatarUrl}
+                        size="sm"
+                      />
                     </div>
                     <div className="msg__body">
                       <div className="msg__meta">

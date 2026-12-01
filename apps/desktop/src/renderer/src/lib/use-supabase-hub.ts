@@ -73,6 +73,7 @@ function toMember(row: any): any {
     hue: "#3b5cf6",
     role: row.role === "owner" ? "Lead" : row.role === "admin" ? "Admin" : "Member",
     online: false,
+    avatarUrl: row.profiles?.avatar_url ?? null,
   };
 }
 
@@ -168,6 +169,40 @@ export function useSupabaseHub(auth: AuthState): Hub {
     };
   }, [isRemote]);
 
+  // Keep the public profile photo in sync with the provider avatar so every
+  // member card, chat bubble and comment shows the real picture.
+  useEffect(() => {
+    if (!isRemote || auth.status !== "signed-in" || !auth.user.avatarUrl) return;
+    const providerAvatar = auth.user.avatarUrl;
+    const uid = auth.user.id;
+    let cancelled = false;
+    (async () => {
+      const client = await getSupabaseClient();
+      if (!client || cancelled) return;
+      const { data } = await client
+        .from("profiles")
+        .select("avatar_url")
+        .eq("id", uid)
+        .single();
+      if (!data || data.avatar_url || cancelled) return;
+      await client.from("profiles").update({ avatar_url: providerAvatar }).eq("id", uid);
+      if (cancelled) return;
+      setWorkspaces((current) =>
+        current.map((workspace) => ({
+          ...workspace,
+          members: workspace.members.map((member) =>
+            member.id === uid && !member.avatarUrl
+              ? { ...member, avatarUrl: providerAvatar }
+              : member,
+          ),
+        })),
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isRemote, auth]);
+
   // Load tasks/files/messages/meetings for active workspace
   useEffect(() => {
     if (!isRemote || !activeId) return;
@@ -212,6 +247,7 @@ export function useSupabaseHub(auth: AuthState): Hub {
         updated: relativeTime(f.updated_at ?? f.created_at),
         size: f.storage_path ? "File" : "Link",
         comments: (f.file_comments ?? []).length,
+        externalUrl: f.external_url ?? null,
         versions: (f.file_versions ?? [])
           .sort((a: any, b: any) => b.version - a.version)
           .map((v: any) => ({
@@ -509,7 +545,7 @@ export function useSupabaseHub(auth: AuthState): Hub {
   const addLinkFile = useCallback(async (input: { name: string; provider: "drive" | "github"; url: string }) => {
     const id = newId();
     const me = auth.status === "signed-in" ? auth.user.id : null;
-    const item: FileItem = { id, workspaceId: activeId ?? "", name: input.name, kind: input.provider, folder: "Links", owner: me ?? "", updated: "Just now", size: input.provider === "drive" ? "Google Drive" : "GitHub", comments: 0, versions: [{ id: newId(), label: "link", author: me ?? "", when: "Just now", note: input.url }] };
+    const item: FileItem = { id, workspaceId: activeId ?? "", name: input.name, kind: input.provider, folder: "Links", owner: me ?? "", updated: "Just now", size: input.provider === "drive" ? "Google Drive" : "GitHub", comments: 0, externalUrl: input.url, versions: [{ id: newId(), label: "link", author: me ?? "", when: "Just now", note: input.url }] };
     setFiles((cur) => [item, ...cur]);
     const client = await getSupabaseClient();
     if (!client || !activeId) return;

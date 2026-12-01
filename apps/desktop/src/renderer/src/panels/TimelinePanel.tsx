@@ -105,7 +105,11 @@ export function TimelinePanel({ hub }: { hub: Hub }) {
               return (
                 <div key={milestone.id} className="gantt__row">
                   <div className="gantt__label">
-                    <Avatar name={owner?.name ?? milestone.owner} size="sm" />
+                    <Avatar
+                      name={owner?.name ?? milestone.owner}
+                      src={owner?.avatarUrl}
+                      size="sm"
+                    />
                     <span className="t-truncate">{milestone.title}</span>
                   </div>
                   <div className="gantt__track">

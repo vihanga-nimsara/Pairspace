@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { cn } from "../utils";
 
 export type PresenceState = "online" | "away" | "offline";
@@ -25,9 +26,19 @@ function initials(name: string) {
 }
 
 export function Avatar({ name, src, size = "md", className }: AvatarProps) {
+  const [failed, setFailed] = useState(false);
+
+  // A changed URL deserves a fresh attempt (e.g. after refreshing an
+  // expiring provider avatar link).
+  useEffect(() => setFailed(false), [src]);
+
   return (
     <span className={cn("avatar", size !== "md" && `avatar--${size}`, className)} title={name}>
-      {src ? <img src={src} alt={name} /> : initials(name)}
+      {src && !failed ? (
+        <img src={src} alt={name} loading="lazy" onError={() => setFailed(true)} />
+      ) : (
+        initials(name)
+      )}
     </span>
   );
 }
