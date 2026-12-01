@@ -84,7 +84,8 @@
     "publish": {
       "provider": "github",
       "owner": "vihanga-nimsara",
-      "repo": "Pairspace"
+      "repo": "Pairspace",
+      "releaseType": "release"
     },
     "electronVersion": "45.4.1"
   }
