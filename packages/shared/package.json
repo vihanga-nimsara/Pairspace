@@ -1,0 +1,13 @@
+{
+  "name": "@pairspace/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Types, Zod schemas and the IPC contract shared by main, preload and renderer",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}
