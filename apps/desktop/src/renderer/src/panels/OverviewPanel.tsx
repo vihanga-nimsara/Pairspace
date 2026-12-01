@@ -69,14 +69,14 @@ export function OverviewPanel({ hub, github }: { hub: Hub; github: GithubActivit
           placeholder="Hover a card to read it · click to bring it forward"
           interval={9}
           speed={1}
-          background="#050507"
-          glow="#7f8cff"
-          haze="#4b4bd6"
-          glass="#5a6072"
-          cardColors={["#2f5bff", "#6d3bff", "#007f6d", "#b45309", "#be185d", "#0e7490"]}
-          backdrop="radial-gradient(circle 780px at 82% -6%, rgba(59, 92, 246, 0.28), rgba(59, 92, 246, 0) 62%), radial-gradient(circle 620px at 8% 112%, rgba(118, 152, 253, 0.12), rgba(118, 152, 253, 0) 70%), linear-gradient(180deg, #0a0a0c 0%, #070708 55%, #000000 100%)"
-          accent="#171b33"
-          text="#f2f2f5"
+          background="#000000"
+          glow="#ffffff"
+          haze="#a3a3ab"
+          glass="#5c5c64"
+          cardColors={["#0a0a0c", "#101014", "#08080a", "#121216", "#0c0c10", "#141419"]}
+          backdrop="radial-gradient(circle 780px at 82% -6%, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 62%), radial-gradient(circle 620px at 8% 112%, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 70%), linear-gradient(180deg, #0b0b0d 0%, #050506 55%, #000000 100%)"
+          accent="#101014"
+          text="#f5f5f7"
           font="var(--font-ui)"
           badge="pairspace"
         />

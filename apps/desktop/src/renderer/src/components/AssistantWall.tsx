@@ -457,7 +457,7 @@ export function AssistantWall({
   const gat = (t: number) => ((t - 0.5) * gL + (wr / 2 - 360) * gdx + gLp / 2).toFixed(1) + "px";
   const gBase = `color-mix(in srgb, ${glass} 40%, ${background})`;
   const gBand = `color-mix(in srgb, ${glass} 50%, ${haze})`;
-  const gLight = `color-mix(in srgb, ${glow} 8%, #f2e8f8)`;
+  const gLight = `color-mix(in srgb, ${glow} 8%, #f2f2f5)`;
   const gFloor = `color-mix(in srgb, ${glass} 72%, ${glow})`;
   const cm = (c: string, p: number) => `color-mix(in srgb, ${c} ${p}%, transparent)`;
   const gx = (x: number) => (wr / 2 - 360 + x + GPAD).toFixed(1) + "px";
@@ -471,8 +471,8 @@ export function AssistantWall({
     `linear-gradient(${GPHI}deg, ${cm(gBand, 100)} ${gat(0)}, ${cm(gBand, 94.6)} ${gat(0.2)}, ${cm(gBand, 45.9)} ${gat(0.4)}, ${cm(gBand, 0)} ${gat(0.6)}, ${cm(gBand, 0)} ${gat(0.8)}, ${cm(gBand, 33)} ${gat(1)})`,
   ].join(", ");
   const tx = (p: number) => `color-mix(in srgb, ${text} ${p}%, transparent)`;
-  const rimColor = `color-mix(in srgb, ${text} 80%, #f0d8ff)`;
-  const line = `color-mix(in srgb, ${text} 72%, #c9a2ff)`;
+  const rimColor = `color-mix(in srgb, ${text} 80%, #ffffff)`;
+  const line = `color-mix(in srgb, ${text} 72%, #ffffff)`;
   const ac = (p: number, w: string) => `color-mix(in srgb, ${accent} ${p}%, ${w})`;
 
   const card = (cell: Cell) => {
@@ -519,7 +519,10 @@ export function AssistantWall({
               inset: 0,
               borderRadius: RAD,
               backgroundColor: solid ?? gBase,
-              backgroundImage: solid ? "none" : glassLayers,
+              // Solid cards get a white sheen so dark cards still have depth.
+              backgroundImage: solid
+                ? "linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.07) 26%, rgba(255, 255, 255, 0) 52%, rgba(255, 255, 255, 0.04) 74%, rgba(255, 255, 255, 0.14) 100%)"
+                : glassLayers,
               backgroundSize: solid ? undefined : `${wr + 2 * GPAD}px ${STAGE_H + 2 * GPAD}px`,
               backgroundRepeat: solid ? undefined : "no-repeat",
               boxShadow: "0 22px 46px -18px rgba(8, 0, 28, calc(0.35 + var(--aw-hover, 0) * 0.25))",
@@ -570,18 +573,18 @@ export function AssistantWall({
               height: 80,
               borderRadius: "50%",
               background: [
-                "radial-gradient(ellipse 13% 9% at 73% 25%, rgba(255, 238, 250, 0.95), rgba(255, 232, 248, 0.45) 50%, rgba(255, 232, 248, 0) 100%)",
-                "radial-gradient(ellipse 24% 20% at 74% 31%, rgba(255, 214, 244, 0.42), rgba(255, 214, 244, 0.16) 55%, rgba(255, 214, 244, 0) 100%)",
-                "radial-gradient(ellipse 40.6% 72.1% at 2% -20.8%, rgba(255, 216, 255, 1), rgba(255, 216, 255, 0.5) 55%, rgba(255, 216, 255, 0) 100%)",
-                "radial-gradient(ellipse 26.3% 27.9% at 100.4% 42.7%, rgba(255, 160, 227, 1), rgba(255, 160, 227, 0.5) 55%, rgba(255, 160, 227, 0) 100%)",
-                "radial-gradient(ellipse 28.2% 25.2% at 58.2% 38.4%, rgba(135, 92, 194, 1), rgba(135, 92, 194, 0.5) 55%, rgba(135, 92, 194, 0) 100%)",
-                "radial-gradient(ellipse 37.3% 18.4% at 72.3% 30.9%, rgba(255, 198, 224, 1), rgba(255, 198, 224, 0.5) 55%, rgba(255, 198, 224, 0) 100%)",
-                "radial-gradient(ellipse 67.2% 14.1% at 34.8% 18.4%, rgba(0, 0, 74, 1), rgba(0, 0, 74, 0.5) 55%, rgba(0, 0, 74, 0) 100%)",
-                "radial-gradient(ellipse 23.3% 10% at 72.6% 20.1%, rgba(255, 0, 255, 1), rgba(255, 0, 255, 0.5) 55%, rgba(255, 0, 255, 0) 100%)",
-                "radial-gradient(ellipse 46% 40% at 30% 78%, rgba(4, 2, 38, 0.7), rgba(4, 2, 38, 0) 100%)",
-                `radial-gradient(circle 56px at 39.7% 104.4%, ${ac(35, "#060014")} 0%, ${ac(55, "#060014")} 40%, ${accent} 75%, ${ac(60, "#5a3ab0")} 100%)`,
+                "radial-gradient(ellipse 13% 9% at 73% 25%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0) 100%)",
+                "radial-gradient(ellipse 24% 20% at 74% 31%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.16) 55%, rgba(255, 255, 255, 0) 100%)",
+                "radial-gradient(ellipse 40.6% 72.1% at 2% -20.8%, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.5) 55%, rgba(255, 255, 255, 0) 100%)",
+                "radial-gradient(ellipse 26.3% 27.9% at 100.4% 42.7%, rgba(190, 190, 200, 0.8), rgba(190, 190, 200, 0.4) 55%, rgba(190, 190, 200, 0) 100%)",
+                "radial-gradient(ellipse 28.2% 25.2% at 58.2% 38.4%, rgba(80, 80, 90, 1), rgba(80, 80, 90, 0.5) 55%, rgba(80, 80, 90, 0) 100%)",
+                "radial-gradient(ellipse 37.3% 18.4% at 72.3% 30.9%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.3) 55%, rgba(255, 255, 255, 0) 100%)",
+                "radial-gradient(ellipse 67.2% 14.1% at 34.8% 18.4%, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.4) 55%, rgba(0, 0, 0, 0) 100%)",
+                "radial-gradient(ellipse 23.3% 10% at 72.6% 20.1%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.3) 55%, rgba(255, 255, 255, 0) 100%)",
+                "radial-gradient(ellipse 46% 40% at 30% 78%, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0) 100%)",
+                `radial-gradient(circle 56px at 39.7% 104.4%, ${ac(35, "#000000")} 0%, ${ac(55, "#000000")} 40%, ${accent} 75%, ${ac(60, "#8a8a96")} 100%)`,
               ].join(", "),
-              boxShadow: "inset -2px -3px 5px rgba(196, 140, 255, 0.32), inset 2px 2px 3px rgba(255, 220, 255, 0.12), 0 5px 9px rgba(12, 0, 36, 0.38)",
+              boxShadow: "inset -2px -3px 5px rgba(255, 255, 255, 0.22), inset 2px 2px 3px rgba(255, 255, 255, 0.16), 0 5px 9px rgba(0, 0, 0, 0.55)",
             }}
           >
             <div
@@ -683,8 +686,8 @@ export function AssistantWall({
               width: 43,
               height: 43,
               borderRadius: "50%",
-              background: ac(22, "#14031f"),
-              boxShadow: "0 0 0 1.6px rgba(122, 34, 150, 0.95), 0 0 5px 1.5px rgba(200, 70, 220, 0.35)",
+              background: ac(22, "#0a0a0c"),
+              boxShadow: "0 0 0 1.6px rgba(255, 255, 255, 0.9), 0 0 5px 1.5px rgba(255, 255, 255, 0.22)",
             }}
           >
             <div

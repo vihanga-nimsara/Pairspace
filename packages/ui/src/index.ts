@@ -28,6 +28,7 @@ export {
   type InputBarProps,
 } from "./components/InputBar";
 export { Switch, type SwitchProps } from "./components/Switch";
+export { Slider, type SliderProps } from "./components/Slider";
 export { CodeBlock, InlineCode } from "./components/CodeBlock";
 export { Message, type MessageProps } from "./components/Message";
 export { Meter, type MeterProps } from "./components/Meter";

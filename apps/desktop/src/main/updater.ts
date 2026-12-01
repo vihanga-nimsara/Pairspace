@@ -1,6 +1,21 @@
 import { app, BrowserWindow, ipcMain } from "electron";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { autoUpdater } from "electron-updater";
 import type { UpdateState } from "@pairspace/shared";
+
+/** `app.getVersion()` reports Electron's version in development. */
+function appVersion() {
+  if (app.isPackaged) return app.getVersion();
+  try {
+    const pkg = JSON.parse(readFileSync(join(app.getAppPath(), "package.json"), "utf8")) as {
+      version?: string;
+    };
+    return pkg.version || app.getVersion();
+  } catch {
+    return app.getVersion();
+  }
+}
 
 /* -----------------------------------------------------------------------------
    Auto updates (GitHub releases)
@@ -8,7 +23,7 @@ import type { UpdateState } from "@pairspace/shared";
 ----------------------------------------------------------------------------- */
 
 let target: BrowserWindow | null = null;
-let state: UpdateState = { status: "idle", current: app.getVersion() };
+let state: UpdateState = { status: "idle", current: appVersion() };
 
 function emit(next: Partial<UpdateState>) {
   state = { ...state, ...next };

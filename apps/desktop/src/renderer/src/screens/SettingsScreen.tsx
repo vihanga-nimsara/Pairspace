@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Avatar, Button, Icon, Input, Switch } from "@pairspace/ui";
+import { Avatar, Button, Icon, Input, Slider, Switch } from "@pairspace/ui";
 import type { AuthUser } from "@pairspace/shared";
 import type { Workspace } from "../lib/hub";
 import { formatLongDate } from "../lib/hub";
@@ -477,28 +477,28 @@ function BackgroundSettings({
           }}
         />
       ) : null}
-      <label className="bg-settings__slider">
-        Blur
-        <input
-          type="range"
+      <div className="bg-settings__slider">
+        <span className="bg-settings__slider-label">Blur</span>
+        <Slider
+          label="Background blur"
+          value={prefs.backgroundBlur}
           min={0}
           max={40}
-          value={prefs.backgroundBlur}
-          onChange={(event) => setPref("backgroundBlur", Number(event.target.value))}
+          onChange={(value) => setPref("backgroundBlur", value)}
         />
-        <span>{prefs.backgroundBlur}px</span>
-      </label>
-      <label className="bg-settings__slider">
-        Dim
-        <input
-          type="range"
+        <span className="bg-settings__slider-value">{prefs.backgroundBlur}px</span>
+      </div>
+      <div className="bg-settings__slider">
+        <span className="bg-settings__slider-label">Dim</span>
+        <Slider
+          label="Background dim"
+          value={prefs.backgroundDim}
           min={0}
           max={80}
-          value={prefs.backgroundDim}
-          onChange={(event) => setPref("backgroundDim", Number(event.target.value))}
+          onChange={(value) => setPref("backgroundDim", value)}
         />
-        <span>{prefs.backgroundDim}%</span>
-      </label>
+        <span className="bg-settings__slider-value">{prefs.backgroundDim}%</span>
+      </div>
       {error ? <p className="bg-settings__error">{error}</p> : null}
     </div>
   );
