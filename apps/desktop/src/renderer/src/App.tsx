@@ -290,7 +290,7 @@ export default function App() {
   if (auth.status === "loading") {
     return (
       <div className="window">
-        <TitleBar platform={window.pairspace?.platform ?? "win32"} title="Loading" scale={prefs.uiScale} onScale={applyScale} />
+        <TitleBar platform={window.pairspace?.platform ?? "win32"} title="Loading" />
         <Splash />
       </div>
     );
@@ -298,7 +298,7 @@ export default function App() {
   if (auth.status === "unconfigured") {
     return (
       <div className="window">
-        <TitleBar platform={window.pairspace?.platform ?? "win32"} title="Setup" scale={prefs.uiScale} onScale={applyScale} />
+        <TitleBar platform={window.pairspace?.platform ?? "win32"} title="Setup" />
         <AuthScreen status="unconfigured" />
       </div>
     );
@@ -306,7 +306,7 @@ export default function App() {
   if (auth.status === "signed-out") {
     return (
       <div className="window">
-        <TitleBar platform={window.pairspace?.platform ?? "win32"} title="Sign in" scale={prefs.uiScale} onScale={applyScale} />
+        <TitleBar platform={window.pairspace?.platform ?? "win32"} title="Sign in" />
         <AuthScreen
           status="signed-out"
           placeholder={auth.reason === "placeholder"}
@@ -384,8 +384,6 @@ export default function App() {
             onSignOut: () => void window.pairspace.auth.signOut(),
             unread: notifications.length,
           }}
-          scale={prefs.uiScale}
-          onScale={applyScale}
         />
         <AppShell>
       <Sidebar className={prefs.compactSidebar ? "sidebar--collapsed" : undefined}>

@@ -97,7 +97,6 @@ app.whenReady().then(async () => {
     accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
     shell: !!document.querySelector(".app"),
     titlebar: !!document.querySelector(".titlebar"),
-    zoom: document.querySelector(".zoom__value") && document.querySelector(".zoom__value").textContent.trim(),
     text: document.body.innerText.replace(/\\s+/g, " ").slice(0, 200)
   })`);
 
@@ -322,7 +321,6 @@ app.whenReady().then(async () => {
   if (info.accent !== "#3b5cf6") failures.push(`accent token is ${info.accent}`);
   if (info.bodyBackground !== "rgb(0, 0, 0)") failures.push(`frame is ${info.bodyBackground}`);
   if (!info.titlebar) failures.push("custom titlebar missing");
-  if (info.zoom !== "100%") failures.push(`zoom control shows ${info.zoom}`);
 
   if (authStatus === "signed-in" && !info.shell) failures.push("signed in but the shell did not render");
   if (authStatus === "signed-out" && !info.text.includes("Sign in to PairSpace")) {

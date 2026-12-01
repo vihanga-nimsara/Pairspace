@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, shell } from "electron";
+import { app, BrowserWindow, clipboard, Menu, shell } from "electron";
 import { join } from "node:path";
 import { initAuth } from "./auth";
 import { registerAuthIpc, registerWindowIpc } from "./ipc";
@@ -39,6 +39,37 @@ function createWindow() {
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url);
     return { action: "deny" };
+  });
+
+  mainWindow.webContents.on("context-menu", (_event, params) => {
+    if (!mainWindow) return;
+    const template: Electron.MenuItemConstructorOptions[] = [];
+    if (params.linkURL) {
+      template.push({
+        label: "Open link",
+        click: () => void shell.openExternal(params.linkURL),
+      });
+      template.push({
+        label: "Copy link address",
+        click: () => clipboard.writeText(params.linkURL),
+      });
+      template.push({ type: "separator" });
+    }
+    if (params.selectionText) {
+      template.push({
+        label: "Copy",
+        click: () => clipboard.writeText(params.selectionText),
+      });
+    }
+    if (params.isEditable) {
+      template.push({ label: "Cut", click: () => mainWindow?.webContents.cut() });
+      template.push({ label: "Copy", click: () => mainWindow?.webContents.copy() });
+      template.push({ label: "Paste", click: () => mainWindow?.webContents.paste() });
+      template.push({ label: "Select all", click: () => mainWindow?.webContents.selectAll() });
+    }
+    if (template.length) {
+      Menu.buildFromTemplate(template).popup({ window: mainWindow });
+    }
   });
 
   mainWindow.webContents.on("will-navigate", (event, url) => {

@@ -8,6 +8,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@pairspace/ui";
+import logo from "../assets/logo.png";
 
 export type TitleBarActions = {
   onHome: () => void;
@@ -24,19 +25,14 @@ export function TitleBar({
   title,
   sidebar,
   actions,
-  scale,
-  onScale,
 }: {
   platform: string;
   title: string;
   sidebar?: { collapsed: boolean; onToggle: () => void };
   actions?: TitleBarActions;
-  scale: number;
-  onScale: (delta: number) => void;
 }) {
   const [maximized, setMaximized] = useState(false);
   const isMac = platform === "darwin";
-  const percent = Math.round(scale * 100);
 
   useEffect(() => {
     const bridge = window.pairspace?.window;
@@ -107,7 +103,10 @@ export function TitleBar({
           </>
         ) : null}
 
-        <span className="titlebar__brand">PairSpace</span>
+        <span className="titlebar__brand">
+          <img className="titlebar__logo" src={logo} alt="PairSpace" />
+          <span>PairSpace</span>
+        </span>
         <span className="titlebar__sep">/</span>
         <span className="titlebar__title t-truncate">{title}</span>
       </div>
@@ -115,35 +114,6 @@ export function TitleBar({
       <div className="titlebar__drag" aria-hidden="true" />
 
       <div className="titlebar__right">
-        <div className="zoom" data-smoke="zoom-controls">
-          <button
-            type="button"
-            className="zoom__button"
-            aria-label="Zoom out"
-            disabled={scale <= 0.75}
-            onClick={() => onScale(-0.1)}
-          >
-            <Icon name="minus" size={11} />
-          </button>
-          <button
-            type="button"
-            className="zoom__value"
-            title="Reset to 100%"
-            onClick={() => onScale(0)}
-          >
-            {percent}%
-          </button>
-          <button
-            type="button"
-            className="zoom__button"
-            aria-label="Zoom in"
-            disabled={scale >= 1.5}
-            onClick={() => onScale(0.1)}
-          >
-            <Icon name="plus" size={11} />
-          </button>
-        </div>
-
         {!isMac ? (
           <div className="window-controls">
             <button

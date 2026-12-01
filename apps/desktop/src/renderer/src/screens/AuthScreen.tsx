@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Badge, Button, Icon, InlineCode, Input } from "@pairspace/ui";
 import type { SignInResult } from "@pairspace/shared";
+import logo from "../assets/logo.png";
 
 type AuthScreenProps = {
   status: "signed-out" | "unconfigured";
@@ -55,6 +56,7 @@ export function AuthScreen({ status, placeholder = false, devAuth = false }: Aut
     >
       <div style={{ width: "min(420px, 100%)" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 20 }}>
+          <img className="auth-logo" src={logo} alt="PairSpace" />
           <span className="t-h2">PairSpace</span>
           <span className="t-caption">Group Project Hub</span>
         </div>
