@@ -18,6 +18,19 @@ import type {
   SignInResult,
 } from "@pairspace/shared";
 
+// Deep links can arrive before React subscribes; buffer them in the preload.
+const joinListeners = new Set<(code: string) => void>();
+const pendingJoinCodes: string[] = [];
+
+ipcRenderer.on("join:code", (_event, code: unknown) => {
+  if (typeof code !== "string" || !code) return;
+  if (joinListeners.size === 0) {
+    pendingJoinCodes.push(code);
+    return;
+  }
+  for (const listener of joinListeners) listener(code);
+});
+
 const bridge: PairSpaceBridge = {
   platform: process.platform,
   versions: {
@@ -90,10 +103,14 @@ const bridge: PairSpaceBridge = {
   },
   join: {
     onCode: (listener: (code: string) => void) => {
-      const handler = (_event: unknown, code: string) => listener(code);
-      ipcRenderer.on("join:code", handler);
+      joinListeners.add(listener);
+      // Deliver a link that arrived while the page was still booting.
+      if (pendingJoinCodes.length) {
+        const queued = pendingJoinCodes.splice(0);
+        for (const code of queued) listener(code);
+      }
       return () => {
-        ipcRenderer.off("join:code", handler);
+        joinListeners.delete(listener);
       };
     },
   },
