@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, Menu, shell } from "electron";
+import { app, BrowserWindow, clipboard, ClipboardItem, Menu, shell } from "electron";
 import { join } from "node:path";
 import { initAuth } from "./auth";
 import { registerAuthIpc, registerWindowIpc } from "./ipc";
@@ -42,11 +42,13 @@ function createWindow() {
   });
 
   mainWindow.webContents.on("context-menu", (_event, params) => {
-    if (!mainWindow) return;
+    const win = mainWindow;
+    if (!win) return;
     const template: Electron.MenuItemConstructorOptions[] = [];
+
     if (params.linkURL) {
       template.push({
-        label: "Open link",
+        label: "Open link in browser",
         click: () => void shell.openExternal(params.linkURL),
       });
       template.push({
@@ -55,20 +57,99 @@ function createWindow() {
       });
       template.push({ type: "separator" });
     }
-    if (params.selectionText) {
+
+    if (params.mediaType === "image" && params.srcURL) {
       template.push({
-        label: "Copy",
+        label: "Open image in browser",
+        click: () => void shell.openExternal(params.srcURL),
+      });
+      template.push({
+        label: "Copy image address",
+        click: () => clipboard.writeText(params.srcURL),
+      });
+      const dataUrl = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(params.srcURL);
+      if (dataUrl) {
+        template.push({
+          label: "Copy image",
+          click: () => {
+            const bytes = Buffer.from(dataUrl[2], "base64");
+            const blob = new Blob([bytes], { type: dataUrl[1] });
+            void clipboard.write([new ClipboardItem({ [dataUrl[1]]: blob })]);
+          },
+        });
+      }
+      template.push({ type: "separator" });
+    }
+
+    if (params.selectionText && !params.isEditable) {
+      const preview =
+        params.selectionText.length > 24
+          ? `${params.selectionText.slice(0, 24).replace(/\s+/g, " ")}…`
+          : params.selectionText.replace(/\s+/g, " ");
+      template.push({
+        label: `Copy “${preview}”`,
         click: () => clipboard.writeText(params.selectionText),
       });
+      template.push({
+        label: "Search the web for selection",
+        click: () =>
+          void shell.openExternal(
+            `https://www.google.com/search?q=${encodeURIComponent(params.selectionText)}`,
+          ),
+      });
+      template.push({ type: "separator" });
     }
+
     if (params.isEditable) {
-      template.push({ label: "Cut", click: () => mainWindow?.webContents.cut() });
-      template.push({ label: "Copy", click: () => mainWindow?.webContents.copy() });
-      template.push({ label: "Paste", click: () => mainWindow?.webContents.paste() });
-      template.push({ label: "Select all", click: () => mainWindow?.webContents.selectAll() });
+      const flags = params.editFlags;
+      template.push({
+        label: "Undo",
+        enabled: flags.canUndo,
+        click: () => win.webContents.undo(),
+      });
+      template.push({
+        label: "Redo",
+        enabled: flags.canRedo,
+        click: () => win.webContents.redo(),
+      });
+      template.push({ type: "separator" });
+      template.push({
+        label: "Cut",
+        enabled: flags.canCut,
+        click: () => win.webContents.cut(),
+      });
+      template.push({
+        label: "Copy",
+        enabled: flags.canCopy,
+        click: () => win.webContents.copy(),
+      });
+      template.push({
+        label: "Paste",
+        enabled: flags.canPaste,
+        click: () => win.webContents.paste(),
+      });
+      template.push({
+        label: "Select all",
+        enabled: flags.canSelectAll,
+        click: () => win.webContents.selectAll(),
+      });
+    }
+
+    if (isDev) {
+      template.push({ type: "separator" });
+      template.push({ label: "Reload", click: () => win.webContents.reload() });
+      template.push({
+        label: "Inspect element",
+        click: () => win.webContents.inspectElement(params.x, params.y),
+      });
+    }
+
+    // Collapse trailing separators so the menu never ends with a hairline.
+    while (template.length && template[template.length - 1].type === "separator") {
+      template.pop();
     }
     if (template.length) {
-      Menu.buildFromTemplate(template).popup({ window: mainWindow });
+      Menu.buildFromTemplate(template).popup({ window: win });
     }
   });
 

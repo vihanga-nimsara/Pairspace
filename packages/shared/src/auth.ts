@@ -192,6 +192,8 @@ export type UpdateState = {
   status: "idle" | "checking" | "available" | "downloading" | "downloaded" | "none" | "error";
   current: string;
   version?: string;
+  /** Release notes from the published GitHub release, plain text. */
+  notes?: string;
   error?: string;
 };
 

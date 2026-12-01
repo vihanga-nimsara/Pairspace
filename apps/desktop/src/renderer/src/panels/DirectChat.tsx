@@ -104,12 +104,23 @@ export function DirectChat({
 }) {
   const [connectOpen, setConnectOpen] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (chat.activeId) void chat.markRead();
+  }, [chat.activeId, chat.markRead]);
 
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [chat.messages.length, chat.activeId]);
+
+  // Switching conversation starts with an empty composer.
+  useEffect(() => {
+    setDraft("");
+    setSendError(null);
+  }, [chat.activeId]);
 
   if (!chat.enabled) {
     return (
@@ -171,7 +182,10 @@ export function DirectChat({
                 <span className="dm__name t-truncate">{thread.other.name}</span>
                 <span className="dm__handle t-truncate">@{thread.other.handle}</span>
               </span>
-              <span className="dm-thread__time">{timeAgo(thread.lastMessageAt)}</span>
+              <span className="dm-thread__time">
+                {thread.unreadCount ? <span className="dm-thread__unread">{thread.unreadCount}</span> : null}
+                {timeAgo(thread.lastMessageAt)}
+              </span>
             </button>
           ))}
           {!chat.threads.length ? (
@@ -185,20 +199,35 @@ export function DirectChat({
           <>
             <header className="dm__head">
               <Avatar name={chat.active.other.name} src={chat.active.other.avatarUrl} size="sm" />
-              <div style={{ minWidth: 0 }}>
+              <div style={{ minWidth: 0, flex: 1 }}>
                 <div className="dm__name t-truncate">{chat.active.other.name}</div>
                 <div className="dm__handle t-truncate">
-                  @{chat.active.other.handle}
+                  <span
+                    className="dm__presence"
+                    data-online={chat.online.has(chat.active.other.id)}
+                    aria-hidden="true"
+                  />
+                  {chat.typingId === chat.active.other.id
+                    ? "typing…"
+                    : chat.online.has(chat.active.other.id)
+                      ? "online"
+                      : "offline"}
                   {chat.active.other.bio ? ` · ${chat.active.other.bio}` : ""}
                 </div>
               </div>
+              {!chat.connected ? <span className="dm__reconnect">Reconnecting…</span> : null}
             </header>
 
             <div className="dm__scroll" ref={scrollRef}>
               {chat.messages.map((message) => {
                 const own = message.authorId === chat.me?.id;
                 return (
-                  <div key={message.id} className="dm-msg" data-own={own}>
+                  <div
+                    key={message.id}
+                    className="dm-msg"
+                    data-own={own}
+                    data-failed={own && message.status === "failed"}
+                  >
                     {!own ? (
                       <Avatar
                         name={chat.active?.other.name ?? "Member"}
@@ -209,6 +238,30 @@ export function DirectChat({
                     <div className="dm-msg__body">
                       <div className="dm-msg__meta">
                         {own ? "You" : chat.active?.other.name} · {messageTime(message.createdAt)}
+                        {own ? (
+                          message.status === "failed" ? (
+                            <button
+                              type="button"
+                              className="dm-msg__retry"
+                              onClick={() => void chat.retry(message.id)}
+                            >
+                              <Icon name="alert" size={10} /> Failed · Retry
+                            </button>
+                          ) : message.status === "sending" ? (
+                            <span className="dm-msg__state" aria-label="Sending">
+                              <Icon name="clock" size={10} /> sending…
+                            </span>
+                          ) : (
+                            <span
+                              className="dm-msg__ticks"
+                              title={message.readAt ? "Read" : "Delivered"}
+                              aria-label={message.readAt ? "Read" : "Delivered"}
+                            >
+                              <Icon name="check" size={11} />
+                              {message.readAt ? <Icon name="check" size={11} /> : null}
+                            </span>
+                          )
+                        ) : null}
                       </div>
                       <div className="dm-msg__text">{message.body}</div>
                     </div>
@@ -229,6 +282,11 @@ export function DirectChat({
                   enterToSend={enterToSend}
                   placeholder={`Message @${chat.active.other.handle}…`}
                   data-smoke="dm-composer"
+                  value={draft}
+                  onChange={(next) => {
+                    setDraft(next);
+                    if (next.trim()) chat.setTyping(true);
+                  }}
                   onSend={(message) => {
                     const text = message.content.trim();
                     if (!text) return;

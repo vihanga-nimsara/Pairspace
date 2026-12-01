@@ -114,11 +114,12 @@ export function useHub() {
   }, []);
 
   const sendMessage = useCallback(
-    (text: string) => {
+    async (text: string): Promise<{ ok: boolean; error?: string }> => {
       setMessages((current) => [
         ...current,
         { id: `m${Date.now()}`, workspaceId: workspace.id, authorId: "vihanga", at: timeNow(), text },
       ]);
+      return { ok: true };
     },
     [workspace.id],
   );
@@ -296,6 +297,14 @@ export function useHub() {
     setUnread(0);
   }, []);
 
+  const joinWorkspace = useCallback(async (code: string) => {
+    const workspace = WORKSPACES.find((item) => item.code === code.trim());
+    if (!workspace) return { ok: false, error: "No project with that invite code." };
+    setActiveId(workspace.id);
+    setUnread(0);
+    return { ok: true, id: workspace.id };
+  }, []);
+
   return {
     workspaces,
     workspace,
@@ -309,6 +318,7 @@ export function useHub() {
     fileComments,
     unread,
     openWorkspace,
+    joinWorkspace,
     moveTask,
     addTask,
     toggleChecklist,

@@ -26,6 +26,7 @@ import {
 import { AuthScreen } from "./screens/AuthScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { TitleBar } from "./components/TitleBar";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { useAuth } from "./lib/use-auth";
 import { usePreferences } from "./lib/use-preferences";
 import { useDemoHub, useSupabaseHub } from "./lib/use-supabase-hub";
@@ -129,6 +130,10 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [newWorkspaceOpen, setNewWorkspaceOpen] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
+  const [joinCode, setJoinCode] = useState("");
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const [joinBusy, setJoinBusy] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -287,6 +292,14 @@ export default function App() {
     return off;
   }, [direct.setActiveId]);
 
+  // Reading the project feed clears its badge, including messages that land
+  // while the tab is open.
+  useEffect(() => {
+    if (tab === "chat" && chatMode === "project" && !settingsOpen && !overview) {
+      hub.setUnread(0);
+    }
+  }, [tab, chatMode, settingsOpen, overview, hub.messages.length, hub.setUnread]);
+
   if (auth.status === "loading") {
     return (
       <div className="window">
@@ -331,6 +344,28 @@ export default function App() {
     setOverview(false);
     setSettingsOpen(false);
     if (next === "chat") hub.setUnread(0);
+  }
+
+  function extractInviteCode(value: string) {
+    const match = value.trim().match(/join\/([^/?#]+)/i);
+    return match ? match[1] : value.trim();
+  }
+
+  async function joinProject() {
+    const code = extractInviteCode(joinCode);
+    if (!code) return;
+    setJoinBusy(true);
+    setJoinError(null);
+    const result = await hub.joinWorkspace(code);
+    setJoinBusy(false);
+    if (!result.ok) {
+      setJoinError(result.error ?? "Could not join the project.");
+      return;
+    }
+    setJoinOpen(false);
+    setJoinCode("");
+    setOverview(false);
+    setTab("board");
   }
 
   async function openRepo(repo: GithubRepoSummary) {
@@ -419,6 +454,20 @@ export default function App() {
               <span className="row__icon"><Icon name="plus" size={14} /></span>
               <span className="row__text"><span className="row__title">New project</span></span>
               <span className="row__kbd">Ctrl N</span>
+            </button>
+          </SidebarTip>
+          <SidebarTip compact={prefs.compactSidebar} label="Join project">
+            <button
+              type="button"
+              className="row"
+              data-smoke="join-project"
+              onClick={() => {
+                setJoinOpen(true);
+                setJoinError(null);
+              }}
+            >
+              <span className="row__icon"><Icon name="link" size={14} /></span>
+              <span className="row__text"><span className="row__title">Join project</span></span>
             </button>
           </SidebarTip>
           <SidebarTip compact={prefs.compactSidebar} label="Search projects">
@@ -661,7 +710,7 @@ export default function App() {
                 >
                   <Icon name={item.icon} size={13} />
                   {item.label}
-                  {item.id === "chat" && hub.unread ? <span className="tab__count">{hub.unread}</span> : null}
+                  {item.id === "chat" && (hub.unread + direct.unread) ? <span className="tab__count">{hub.unread + direct.unread}</span> : null}
                 </button>
               ))}
             </div>
@@ -675,6 +724,7 @@ export default function App() {
                 {tab === "chat" ? (
                   <ChatPanel
                     hub={hub}
+                    auth={auth}
                     enterToSend={prefs.enterToSend}
                     mode={chatMode}
                     onModeChange={setChatMode}
@@ -772,10 +822,52 @@ export default function App() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={joinOpen} onOpenChange={(open) => (open ? undefined : setJoinOpen(false))}>
+        <DialogContent
+          title="Join a project"
+          description="Paste an invite link or code to join a project."
+          footer={
+            <>
+              <DialogClose asChild>
+                <Button variant="secondary" size="sm">Cancel</Button>
+              </DialogClose>
+              <Button size="sm" loading={joinBusy} disabled={!joinCode.trim()} onClick={() => void joinProject()}>
+                Join
+              </Button>
+            </>
+          }
+        >
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <label className="field">
+              <span className="field__label">Invite link or code</span>
+              <Input
+                autoFocus
+                placeholder="https://pairspace.app/join/my-first-pro-41fb or my-first-pro-41fb"
+                value={joinCode}
+                onChange={(event) => {
+                  setJoinCode(event.target.value);
+                  setJoinError(null);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void joinProject();
+                }}
+              />
+            </label>
+            {joinError ? (
+              <p className="t-caption" style={{ margin: 0, color: "var(--error)" }}>{joinError}</p>
+            ) : null}
+            <p className="t-caption" style={{ margin: 0 }}>
+              Ask the project owner for the join code, or paste an invite link — the code is the
+              last part of it.
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
         <DialogContent
           title={`Invite to ${hub.workspace.name}`}
-          description="Anyone with this link can request to join. The code is short enough to read out in class."
+          description="Share this code. On the other device, open Join project in the sidebar and paste it."
           footer={
             <>
               <DialogClose asChild>
@@ -783,27 +875,14 @@ export default function App() {
               </DialogClose>
               <Button
                 size="sm"
-                onClick={() => void navigator.clipboard.writeText(`https://${hub.workspace.invite}`)}
+                onClick={() => void navigator.clipboard.writeText(hub.workspace.code)}
               >
-                Copy link
+                Copy code
               </Button>
             </>
           }
         >
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div className="field">
-              <span className="field__label">Invite link</span>
-              <div className="copy-row">
-                <InlineCode>{hub.workspace.invite}</InlineCode>
-                <IconButton
-                  label="Copy invite link"
-                  size="sm"
-                  onClick={() => void navigator.clipboard.writeText(`https://${hub.workspace.invite}`)}
-                >
-                  <Icon name="link" size={14} />
-                </IconButton>
-              </div>
-            </div>
             <div className="field">
               <span className="field__label">Join code</span>
               <div className="copy-row">
@@ -895,6 +974,7 @@ export default function App() {
           </div>
         </DialogContent>
       </Dialog>
+      <UpdateBanner />
     </AppShell>
       </div>
       </ErrorBoundary>

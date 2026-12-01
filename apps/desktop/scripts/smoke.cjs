@@ -282,6 +282,9 @@ app.whenReady().then(async () => {
     await click('[data-smoke="search-projects"]');
     await wait(150);
 
+    const joinClicked = await click('[data-smoke="join-project"]');
+    const joinOpen = await exec(`document.body.innerText.includes("Join a project")`);
+    await escape();
     const accountClicked = await click('[data-smoke="account-menu"]');
     const settingsClicked = await click('[data-smoke="settings-item"]');
     await wait(250);
@@ -307,7 +310,7 @@ app.whenReady().then(async () => {
     const overviewCards = await exec(`document.querySelectorAll('[data-smoke="overview"] [role="button"]').length`);
     const homeFromSettings = await exec(`!document.querySelector(".settings-screen") && !!document.querySelector('[data-smoke="overview"]')`);
 
-    chrome = { toggleClicked, collapsed, tooltipHovered, tooltipShown, searchHidden, titlebarToggleClicked, expandedAgain, accountClicked, settingsClicked, settingsOpen, scaleControl, fontControl, fontNative, profileOpened, profilePage, backClicked, settingsClosed, homeClicked, overviewOpen, overviewCards, homeFromSettings };
+    chrome = { toggleClicked, collapsed, tooltipHovered, tooltipShown, searchHidden, titlebarToggleClicked, expandedAgain, joinClicked, joinOpen, accountClicked, settingsClicked, settingsOpen, scaleControl, fontControl, fontNative, profileOpened, profilePage, backClicked, settingsClosed, homeClicked, overviewOpen, overviewCards, homeFromSettings };
   }
 
   console.log(JSON.stringify({ composer, chrome }, null, 2));
@@ -390,6 +393,7 @@ app.whenReady().then(async () => {
     if (!chrome.fontControl || !chrome.fontNative) failures.push("UI font switch is missing");
     if (!chrome.profileOpened || !chrome.profilePage) failures.push("profile settings page missing");
     if (!chrome.settingsClosed) failures.push("settings screen did not close");
+    if (!chrome.joinClicked || !chrome.joinOpen) failures.push("join project dialog missing");
     if (!chrome.homeClicked || !chrome.homeFromSettings) {
       failures.push("Home did not open the overview");
     }

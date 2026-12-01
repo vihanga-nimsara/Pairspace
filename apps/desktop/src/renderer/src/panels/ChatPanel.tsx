@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar, Icon, InputBar } from "@pairspace/ui";
+import type { AuthState } from "@pairspace/shared";
 import { mentionParts, resolveMember } from "../lib/hub";
 import type { DirectChatState } from "../lib/use-direct-chat";
 import type { Hub } from "../lib/use-hub";
@@ -7,23 +8,47 @@ import { DirectChat } from "./DirectChat";
 
 export function ChatPanel({
   hub,
+  auth,
   enterToSend,
   mode,
   onModeChange,
   direct,
 }: {
   hub: Hub;
+  auth: AuthState;
   enterToSend: boolean;
   mode: "project" | "direct";
   onModeChange: (mode: "project" | "direct") => void;
   direct: DirectChatState;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState("");
+  const [failedText, setFailedText] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [hub.messages.length, hub.workspace.id, mode]);
+
+  useEffect(() => {
+    setFailedText(null);
+    setSendError(null);
+  }, [hub.workspace.id]);
+
+  function send(text: string) {
+    const body = text.trim();
+    if (!body) return;
+    void hub.sendMessage(body).then((result) => {
+      if (result.ok) {
+        setFailedText(null);
+        setSendError(null);
+      } else {
+        setFailedText(body);
+        setSendError(result.error ?? "Could not send.");
+      }
+    });
+  }
 
   return (
     <div className="pane">
@@ -74,8 +99,12 @@ export function ChatPanel({
               <div className="msg msg--system">Today</div>
               {hub.messages.map((message) => {
                 const author = resolveMember(hub.workspace.members, message.authorId);
+                const isMe =
+                  auth.status === "signed-in"
+                    ? author?.id === auth.user.id
+                    : author?.id === "vihanga";
                 return (
-                  <div key={message.id} className="msg">
+                  <div key={message.id} className="msg" data-own={isMe}>
                     <div className="msg__avatar">
                       <Avatar name={author?.name ?? "Member"} size="sm" />
                     </div>
@@ -83,7 +112,7 @@ export function ChatPanel({
                       <div className="msg__meta">
                         <span className="msg__author">{author?.name ?? "Member"}</span>
                         <span className="msg__time">{message.at}</span>
-                        {author?.id === "vihanga" ? <span className="badge">you</span> : null}
+                        {isMe ? <span className="badge">you</span> : null}
                       </div>
                       <div className="msg__text">
                         {mentionParts(message.text).map((part, index) =>
@@ -107,17 +136,32 @@ export function ChatPanel({
                 enterToSend={enterToSend}
                 placeholder={`Message ${hub.workspace.name}… use @ to mention someone`}
                 data-smoke="composer"
-                onSend={(message) => {
-                  if (message.content.trim()) hub.sendMessage(message.content.trim());
-                }}
+                value={draft}
+                onChange={setDraft}
+                onSend={(message) => send(message.content)}
               />
-              <div className="composer__hint">
-                <span>
-                  <Icon name="at" size={11} style={{ display: "inline", verticalAlign: "-1px", marginRight: 3 }} />
-                  Mention a teammate to notify them
-                </span>
-                <span className="t-nums">{hub.workspace.members.length} members</span>
-              </div>
+              {sendError ? (
+                <div className="composer__hint composer__hint--error">
+                  <span>Message not sent — {sendError}</span>
+                  {failedText ? (
+                    <button
+                      type="button"
+                      className="composer__retry"
+                      onClick={() => send(failedText)}
+                    >
+                      Retry
+                    </button>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="composer__hint">
+                  <span>
+                    <Icon name="at" size={11} style={{ display: "inline", verticalAlign: "-1px", marginRight: 3 }} />
+                    Mention a teammate to notify them
+                  </span>
+                  <span className="t-nums">{hub.workspace.members.length} members</span>
+                </div>
+              )}
             </div>
           </div>
         </>

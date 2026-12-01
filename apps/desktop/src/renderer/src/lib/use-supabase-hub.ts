@@ -92,6 +92,7 @@ export function useSupabaseHub(auth: AuthState): Hub {
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [fileComments, setFileComments] = useState<FileComment[]>([]);
   const [ready, setReady] = useState(false);
+  const [unread, setUnread] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeRef = useRef<string | null>(null);
@@ -278,8 +279,27 @@ export function useSupabaseHub(auth: AuthState): Hub {
       // A unique topic per run: reusing a subscribed channel makes realtime throw.
       channel = client
         .channel(`workspace:${activeId}:${crypto.randomUUID()}`)
-        .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `workspace_id=eq.${activeId}` }, () => {
-          // refetch messages
+        .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `workspace_id=eq.${activeId}` }, (payload: any) => {
+          const row = payload?.new;
+          if (payload?.eventType === "INSERT" && row) {
+            const mapped = {
+              id: row.id,
+              workspaceId: row.workspace_id,
+              authorId: row.author_id ?? "",
+              at: new Date(row.created_at).toLocaleTimeString("en-US", { hour12: false, hour: "2-digit", minute: "2-digit" }),
+              text: row.body,
+              system: row.system,
+            };
+            setMessages((current) =>
+              current.some((message) => message.id === mapped.id) ? current : [...current, mapped],
+            );
+            const me = auth.status === "signed-in" ? auth.user.id : "";
+            if (mapped.authorId && mapped.authorId !== me) {
+              setUnread((count) => count + 1);
+            }
+            return;
+          }
+          // edits/deletes: refetch to stay correct
           client.from("messages").select("*").eq("workspace_id", activeId).order("created_at", { ascending: true }).then(({ data }) => {
             if (data && !cancelled) {
               setMessages(data.map((m: any) => ({
@@ -312,7 +332,7 @@ export function useSupabaseHub(auth: AuthState): Hub {
       cancelled = true;
       if (clientRef && channel) clientRef.removeChannel(channel);
     };
-  }, [isRemote, activeId, scheduleReload]);
+  }, [isRemote, activeId, scheduleReload, auth]);
 
   // Mutations
   const openWorkspace = useCallback((id: string) => {
@@ -361,9 +381,19 @@ export function useSupabaseHub(auth: AuthState): Hub {
     const msg: Message = { id, workspaceId: activeId ?? "", authorId: me ?? "", at: timeNow(), text };
     setMessages((cur) => [...cur, msg]);
     const client = await getSupabaseClient();
-    if (!client || !activeId) return;
+    if (!client || !activeId) {
+      setMessages((cur) => cur.filter((message) => message.id !== id));
+      return { ok: false, error: "Supabase is not configured." };
+    }
     const { error } = await client.from("messages").insert({ id, workspace_id: activeId, author_id: me, body: text, system: false });
-    if (error) console.warn("[hub] sendMessage failed", error.message);
+    if (error) {
+      // Retry after an ambiguous failure: the row already landed.
+      if (/duplicate key/i.test(error.message)) return { ok: true };
+      console.warn("[hub] sendMessage failed", error.message);
+      setMessages((cur) => cur.filter((message) => message.id !== id));
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
   }, [activeId, auth]);
 
   const toggleAction = useCallback(async (meetingId: string, itemId: string) => {
@@ -502,6 +532,24 @@ export function useSupabaseHub(auth: AuthState): Hub {
     setWorkspaces((cur) => cur.map((w) => (w.id === activeId ? { ...w, repo: null } : w)));
   }, [activeId]);
 
+  const joinWorkspace = useCallback(async (code: string) => {
+    const client = await getSupabaseClient();
+    if (!client) return { ok: false, error: "Supabase is not configured." };
+    const { data, error } = await client.rpc("join_workspace", { p_code: code.trim() });
+    if (error) return { ok: false, error: error.message };
+    const { data: again, error: loadError } = await client
+      .from("workspaces")
+      .select("*, workspace_members(user_id, role, profiles(display_name, avatar_url)), github_repos(owner, name, branch, html_url, last_synced_at)")
+      .eq("archived", false)
+      .order("created_at", { ascending: true });
+    if (loadError) return { ok: false, error: loadError.message };
+    if (again) {
+      setWorkspaces(again.map(mapWorkspace));
+      setActiveId(data as string);
+    }
+    return { ok: true, id: data as string };
+  }, []);
+
   const createWorkspace = useCallback(async (input: { name: string; subject: string; deadline: string }) => {
     const client = await getSupabaseClient();
     if (!client) return;
@@ -549,8 +597,11 @@ export function useSupabaseHub(auth: AuthState): Hub {
     contributions,
     fileComments,
     commits,
-    unread: 0,
-    openWorkspace: (id: string) => setActiveId(id),
+    unread,
+    openWorkspace: (id: string) => {
+      setActiveId(id);
+      setUnread(0);
+    },
     moveTask,
     addTask,
     toggleChecklist,
@@ -565,7 +616,8 @@ export function useSupabaseHub(auth: AuthState): Hub {
     connectGithub,
     disconnectGithub,
     createWorkspace,
-    setUnread: () => {},
+    joinWorkspace,
+    setUnread,
   };
 }
 

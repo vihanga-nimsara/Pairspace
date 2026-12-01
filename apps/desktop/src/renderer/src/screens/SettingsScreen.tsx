@@ -627,11 +627,20 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
                     />
                     <Setting
                       label="Data"
-                      description="Demo data lives in the renderer. Supabase tables are ready in supabase/migrations."
-                      control={<span className="badge">Local</span>}
+                      description="Projects, tasks, files and messages sync to your Supabase project."
+                      control={<span className="badge">Cloud</span>}
                     />
                   </div>
                 </section>
+
+                {updates.notes ? (
+                  <section>
+                    <div className="settings__section-title">
+                      What’s new in {updates.version ?? "this update"}
+                    </div>
+                    <pre className="settings-notes">{updates.notes}</pre>
+                  </section>
+                ) : null}
 
                 <section>
                   <div className="settings__section-title">Shortcuts</div>

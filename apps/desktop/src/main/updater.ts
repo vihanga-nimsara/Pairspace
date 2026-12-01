@@ -17,6 +17,29 @@ function emit(next: Partial<UpdateState>) {
   }
 }
 
+/** Release notes arrive as a string or as one entry per platform. */
+function notesToText(input: unknown): string | undefined {
+  const raw = Array.isArray(input)
+    ? input
+        .map((item) => (item && typeof item === "object" && "note" in item ? String((item as any).note ?? "") : ""))
+        .filter(Boolean)
+        .join("\n\n")
+    : typeof input === "string"
+      ? input
+      : "";
+  const text = raw
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/\r/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return text || undefined;
+}
+
 export function bindUpdateWindow(win: BrowserWindow) {
   target = win;
 }
@@ -48,14 +71,25 @@ export function registerUpdater() {
 
   autoUpdater.on("checking-for-update", () => emit({ status: "checking", error: undefined }));
   autoUpdater.on("update-available", (info) =>
-    emit({ status: "available", version: info.version, error: undefined }),
+    emit({
+      status: "available",
+      version: info.version,
+      notes: notesToText(info.releaseNotes),
+      error: undefined,
+    }),
   );
-  autoUpdater.on("update-not-available", () => emit({ status: "none", error: undefined }));
+  autoUpdater.on("update-not-available", () =>
+    emit({ status: "none", version: undefined, notes: undefined, error: undefined }),
+  );
   autoUpdater.on("download-progress", () => {
     if (state.status !== "downloading") emit({ status: "downloading" });
   });
   autoUpdater.on("update-downloaded", (info) =>
-    emit({ status: "downloaded", version: info.version }),
+    emit({
+      status: "downloaded",
+      version: info.version,
+      notes: notesToText(info.releaseNotes) ?? state.notes,
+    }),
   );
   autoUpdater.on("error", (error) => emit({ status: "error", error: error.message }));
 
