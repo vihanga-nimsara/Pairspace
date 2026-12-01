@@ -303,6 +303,21 @@ export function useSupabaseHub(auth: AuthState): Hub {
     };
   }, [isRemote, activeId, reloadKey]);
 
+  // Safety net: refresh once when the window regains focus in case the realtime
+  // socket was asleep or reconnecting.
+  useEffect(() => {
+    if (!isRemote) return;
+    const onFocus = () => {
+      if (!document.hidden) scheduleReload();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [isRemote, scheduleReload]);
+
   // Realtime subscriptions
   useEffect(() => {
     if (!isRemote || !activeId) return;

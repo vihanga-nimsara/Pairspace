@@ -16,18 +16,32 @@ export async function getSupabaseClient() {
   initPromise = (async () => {
     const cfg = window.pairspace?.supabase;
     if (!cfg?.url || !cfg?.anonKey) return null;
-    client = createClient(cfg.url, cfg.anonKey, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      global: { fetch: authFetch },
-    });
+
+    // Read the token before constructing the client: Realtime authenticates on
+    // its first connect, and an empty token makes RLS filter every row.
     try {
       token = await window.pairspace.auth.getAccessToken();
     } catch {
       token = null;
     }
+
+    client = createClient(cfg.url, cfg.anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      // Used by REST, Storage and Realtime. Realtime calls it on connect and
+      // on every heartbeat, so a refreshed token keeps the socket authorized.
+      accessToken: async () => token,
+    });
+
+    if (token) {
+      void client.realtime.setAuth(token);
+    }
+
     try {
       window.pairspace.auth.onTokenChange((next) => {
         token = next;
+        // Apply a refreshed/removed token immediately instead of waiting for
+        // the next Realtime heartbeat.
+        if (client) void client.realtime.setAuth(next);
       });
     } catch {
       // no bridge (browser preview); token stays null
@@ -35,12 +49,6 @@ export async function getSupabaseClient() {
     return client;
   })();
   return initPromise;
-}
-
-async function authFetch(input: RequestInfo | URL, init?: RequestInit) {
-  const headers = new Headers(init?.headers);
-  if (token) headers.set("Authorization", `Bearer ${token}`);
-  return fetch(input, { ...init, headers });
 }
 
 export function getSupabaseAccessToken() {

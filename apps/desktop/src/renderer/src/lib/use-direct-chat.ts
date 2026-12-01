@@ -102,6 +102,7 @@ export function useDirectChat(auth: AuthState): DirectChatState {
   const [online, setOnline] = useState<Set<string>>(new Set());
   const [typingId, setTypingId] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const currentUserId = auth.status === "signed-in" ? auth.user.id : null;
 
@@ -377,7 +378,7 @@ export function useDirectChat(auth: AuthState): DirectChatState {
     return () => {
       cancelled = true;
     };
-  }, [enabled, activeId]);
+  }, [enabled, activeId, refreshKey]);
 
   // Typing channel for the active thread.
   useEffect(() => {
@@ -558,11 +559,15 @@ export function useDirectChat(auth: AuthState): DirectChatState {
     );
   }, [activeId, enabled, auth]);
 
-  // Coming back to the app counts as reading the open conversation.
+  // Coming back to the app counts as reading the open conversation and is a
+  // good moment to resync in case the realtime socket was reconnecting.
   useEffect(() => {
     if (!enabled || !activeId) return;
     const onFocus = () => {
-      if (!document.hidden && document.hasFocus()) void markRead();
+      if (document.hidden || !document.hasFocus()) return;
+      void markRead();
+      void loadThreads(activeId);
+      setRefreshKey((key) => key + 1);
     };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onFocus);
@@ -570,7 +575,7 @@ export function useDirectChat(auth: AuthState): DirectChatState {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [enabled, activeId, markRead]);
+  }, [enabled, activeId, markRead, loadThreads]);
 
   const setTyping = useCallback(
     (typing: boolean) => {
