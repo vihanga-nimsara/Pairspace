@@ -32,5 +32,6 @@ export {
   type PaddockResult,
   type PaddockStatus,
   type PaddockUploadInput,
+  type PaddockWebPost,
   type SignInResult,
 } from "./auth";

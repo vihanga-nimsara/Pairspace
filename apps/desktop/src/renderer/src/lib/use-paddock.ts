@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PaddockInput, PaddockPost, PaddockResult, PaddockStatus } from "@pairspace/shared";
+import type {
+  PaddockInput,
+  PaddockPost,
+  PaddockResult,
+  PaddockStatus,
+  PaddockWebPost,
+} from "@pairspace/shared";
 
 type Paddock = NonNullable<Window["pairspace"]>["paddock"];
 
@@ -11,6 +17,8 @@ function bridge(): Paddock | null {
 export function usePaddock() {
   const [status, setStatus] = useState<PaddockStatus | null>(null);
   const [posts, setPosts] = useState<PaddockPost[]>([]);
+  const [webPosts, setWebPosts] = useState<PaddockWebPost[]>([]);
+  const [webLoading, setWebLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -54,6 +62,22 @@ export function usePaddock() {
   useEffect(() => {
     if (status?.signedIn) void refresh();
   }, [status?.signedIn, refresh]);
+
+  const loadWeb = useCallback(async () => {
+    const api = bridge();
+    if (!api) return;
+    setWebLoading(true);
+    try {
+      const result = await api.webPosts();
+      if (result.ok) setWebPosts(result.data);
+    } finally {
+      setWebLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadWeb();
+  }, [loadWeb]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const api = bridge();
@@ -131,6 +155,9 @@ export function usePaddock() {
   return {
     status,
     posts,
+    webPosts,
+    webLoading,
+    loadWeb,
     loading,
     error,
     notice,

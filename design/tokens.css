@@ -5298,3 +5298,42 @@ html[data-reduce-motion="true"] .slider__thumb {
 .sidebar--collapsed .sidebar__views {
   padding-bottom: 6px;
 }
+
+/* ---- Account card background (Strands) ----------------------------------- */
+
+.sidebar__footer {
+  position: relative;
+  overflow: hidden;
+  background: #0a0a12;
+  box-shadow: none;
+}
+
+.sidebar__footer-strands {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.sidebar__footer-strands::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    rgba(0, 0, 0, 0.62) 0%,
+    rgba(0, 0, 0, 0.28) 55%,
+    rgba(0, 0, 0, 0.5) 100%
+  );
+}
+
+.sidebar__footer > *:not(.sidebar__footer-strands) {
+  position: relative;
+  z-index: 1;
+}
+
+.sidebar__footer .row:hover {
+  background: rgba(255, 255, 255, 0.1);
+}

@@ -289,6 +289,7 @@ export type PairSpaceBridge = {
     save(input: PaddockInput): Promise<PaddockResult<PaddockPost>>;
     remove(id: string): Promise<PaddockResult<null>>;
     upload(input: PaddockUploadInput): Promise<PaddockResult<{ url: string }>>;
+    webPosts(): Promise<PaddockResult<PaddockWebPost[]>>;
   };
 };
 
@@ -331,6 +332,17 @@ export type PaddockUploadInput = {
   name: string;
   type: string;
   bytes: ArrayBuffer;
+};
+
+/** A story card scraped from the public website (read-only). */
+export type PaddockWebPost = {
+  slug: string;
+  title: string;
+  excerpt: string;
+  image: string | null;
+  date: string | null;
+  readTime: string | null;
+  url: string;
 };
 
 export type PaddockResult<T> =

@@ -679,7 +679,7 @@ function Studio({
             <div className="blog-home">
               <div className="blog-home__hero">
                 <div>
-                  <h1 className="blog-home__title">Website posts</h1>
+                  <h1 className="blog-home__title">Paddock posts</h1>
                   <p className="blog-home__sub">
                     Everything published here goes live on {host} right away.
                   </p>
@@ -704,74 +704,70 @@ function Studio({
                 ))}
               </div>
 
-              <div className="blog-home__grid">
-                <div className="blog-home__card">
-                  <div className="blog-home__card-title">Website</div>
-                  <dl className="blog-home__facts">
-                    <div>
-                      <dt>Site</dt>
-                      <dd>{host}</dd>
-                    </div>
-                    <div>
-                      <dt>Stories</dt>
-                      <dd className="t-truncate">{`${siteUrl}/stories`}</dd>
-                    </div>
-                    <div>
-                      <dt>Last update</dt>
-                      <dd>{formatDate(siteStats.lastUpdated || null)}</dd>
-                    </div>
-                    <div>
-                      <dt>Covers</dt>
-                      <dd>blog-images bucket</dd>
-                    </div>
-                  </dl>
-                  <div className="blog-home__actions">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      leading={<Icon name="external" size={13} />}
-                      onClick={() => window.open(`${siteUrl}/stories`, "_blank")}
-                    >
-                      Stories page
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      leading={<Icon name="external" size={13} />}
-                      onClick={() => window.open(siteUrl, "_blank")}
-                    >
-                      Homepage
-                    </Button>
+              <div className="blog-web">
+                <div className="blog-web__head">
+                  <div>
+                    <div className="blog-home__card-title">Latest from the website</div>
+                    <p className="blog-web__sub">Read straight from {host}/stories.</p>
                   </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    leading={<Icon name="external" size={13} />}
+                    onClick={() => window.open(`${siteUrl}/stories`, "_blank")}
+                  >
+                    Open stories
+                  </Button>
                 </div>
 
-                <div className="blog-home__card">
-                  <div className="blog-home__card-title">Recent posts</div>
-                  {paddock.posts.length ? (
-                    <div className="blog-home__recent">
-                      {paddock.posts.slice(0, 5).map((post) => (
+                {paddock.webPosts.length ? (
+                  <div className="blog-web__grid">
+                    {paddock.webPosts.slice(0, 6).map((post) => (
+                      <button
+                        key={post.slug}
+                        type="button"
+                        className="blog-web__card"
+                        onClick={() => window.open(post.url, "_blank")}
+                      >
+                        <span className="blog-web__media">
+                          {post.image ? (
+                            <img src={post.image} alt="" loading="lazy" />
+                          ) : (
+                            <span className="blog-web__media-empty">
+                              <Icon name="file" size={18} />
+                            </span>
+                          )}
+                        </span>
+                        <span className="blog-web__body">
+                          <span className="blog-web__meta">
+                            {[post.date, post.readTime].filter(Boolean).join(" · ") || "Story"}
+                          </span>
+                          <span className="blog-web__title">{post.title}</span>
+                          {post.excerpt ? (
+                            <span className="blog-web__excerpt">{post.excerpt}</span>
+                          ) : null}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="t-caption" style={{ margin: 0 }}>
+                    {paddock.webLoading ? (
+                      "Loading stories from the website…"
+                    ) : (
+                      <>
+                        Could not load the website stories.{" "}
                         <button
-                          key={post.id}
                           type="button"
-                          className="blog-home__recent-item"
-                          onClick={() => selectPost(post)}
+                          className="blog-web__retry"
+                          onClick={() => void paddock.loadWeb()}
                         >
-                          <span className="blog-home__recent-title t-truncate">
-                            {post.title || "Untitled"}
-                          </span>
-                          <span className={`blog__dot${post.published ? " blog__dot--live" : ""}`} />
-                          <span className="blog-home__recent-meta">
-                            {formatDate(post.updated_at)}
-                          </span>
+                          Try again
                         </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="t-caption" style={{ margin: 0 }}>
-                      No posts yet — write the first one.
-                    </p>
-                  )}
-                </div>
+                      </>
+                    )}
+                  </p>
+                )}
               </div>
 
               <p className="t-caption" style={{ margin: 0 }}>

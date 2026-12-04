@@ -52,6 +52,7 @@ import { TimelinePanel } from "./panels/TimelinePanel";
 import { MailPanel } from "./panels/MailPanel";
 import { OverviewPanel } from "./panels/OverviewPanel";
 import { BlogPanel } from "./panels/BlogPanel";
+import Strands from "./components/Strands";
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   constructor(props: { children: ReactNode }) {
@@ -702,6 +703,22 @@ export default function App() {
         ) : null}
 
         <div className="sidebar__footer">
+          <div className="sidebar__footer-strands" aria-hidden="true">
+            <Strands
+              colors={["#4f7cff", "#a78bfa", "#f799c6", "#5eead4"]}
+              count={4}
+              speed={0.4}
+              amplitude={1.05}
+              waviness={1}
+              thickness={1.1}
+              glow={1.2}
+              opacity={0.9}
+              glass={false}
+              scale={1.15}
+              interactive={false}
+              clickPulse={false}
+            />
+          </div>
           <Menu>
             <MenuTrigger asChild>
               <button type="button" className="row" data-smoke="account-menu" aria-label="Account menu">

@@ -19,6 +19,7 @@ import type {
   PaddockResult,
   PaddockStatus,
   PaddockUploadInput,
+  PaddockWebPost,
   UpdateState,
   SignInResult,
 } from "@pairspace/shared";
@@ -164,6 +165,8 @@ const bridge: PairSpaceBridge = {
       ipcRenderer.invoke("paddock:remove", id) as Promise<PaddockResult<null>>,
     upload: (input: PaddockUploadInput) =>
       ipcRenderer.invoke("paddock:upload", input) as Promise<PaddockResult<{ url: string }>>,
+    webPosts: () =>
+      ipcRenderer.invoke("paddock:web-posts") as Promise<PaddockResult<PaddockWebPost[]>>,
   },
 };
 

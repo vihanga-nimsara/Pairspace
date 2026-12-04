@@ -7,6 +7,7 @@ import type {
   PaddockResult,
   PaddockStatus,
   PaddockUploadInput,
+  PaddockWebPost,
 } from "@pairspace/shared";
 
 /**
@@ -397,6 +398,89 @@ async function upload(input: PaddockUploadInput): Promise<PaddockResult<{ url: s
 }
 
 /* -------------------------------------------------------------------------- */
+/* Website stories (read-only)                                                */
+/* -------------------------------------------------------------------------- */
+
+const STORIES_URL = `${SITE_URL}/stories`;
+let webCache: { at: number; posts: PaddockWebPost[] } | null = null;
+
+function decodeEntities(value: string): string {
+  return value
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number(dec)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+function plainText(value: string): string {
+  return decodeEntities(value.replace(/<[^>]+>/g, " "))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Pulls the story cards out of the public /stories page. */
+function parseStories(html: string): PaddockWebPost[] {
+  const posts: PaddockWebPost[] = [];
+  const seen = new Set<string>();
+  const anchors = /<a\b[^>]*href="\/stories\/([a-z0-9][a-z0-9-]*)"[^>]*>/gi;
+
+  let match: RegExpExecArray | null;
+  while ((match = anchors.exec(html))) {
+    const slug = match[1];
+    if (seen.has(slug)) continue;
+
+    // The card (or the featured article) follows the anchor.
+    const block = html.slice(match.index, match.index + 6000);
+    const title = block.match(/<h[23][^>]*>([\s\S]*?)<\/h[23]>/i);
+    if (!title) continue;
+
+    const excerpt = block.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+    const image = block.match(/<img[^>]*\bsrc="([^"]+)"/i);
+    const read = block.match(/(\d+)\s*min read/i);
+    const date = block.match(/>([A-Z][a-z]{2}\s+\d{1,2})</);
+
+    seen.add(slug);
+    posts.push({
+      slug,
+      title: plainText(title[1]),
+      excerpt: excerpt ? plainText(excerpt[1]) : "",
+      image: image ? new URL(decodeEntities(image[1]), SITE_URL).toString() : null,
+      date: date ? date[1] : null,
+      readTime: read ? `${read[1]} min read` : null,
+      url: `${SITE_URL}/stories/${slug}`,
+    });
+  }
+
+  return posts;
+}
+
+async function webPosts(): Promise<PaddockResult<PaddockWebPost[]>> {
+  try {
+    if (webCache && Date.now() - webCache.at < 5 * 60_000) {
+      return { ok: true, data: webCache.posts };
+    }
+
+    const response = await fetch(STORIES_URL, {
+      headers: { "user-agent": "PairSpace desktop" },
+      cache: "no-store",
+    });
+    if (!response.ok) {
+      throw new PaddockError(`The website answered ${response.status}.`, 502);
+    }
+
+    const posts = parseStories(await response.text());
+    webCache = { at: Date.now(), posts };
+    return { ok: true, data: posts };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
 /* IPC                                                                        */
 /* -------------------------------------------------------------------------- */
 
@@ -415,4 +499,5 @@ export function registerPaddockIpc() {
   ipcMain.handle("paddock:save", (_event, input: PaddockInput) => save(input));
   ipcMain.handle("paddock:remove", (_event, id: unknown) => remove(String(id ?? "")));
   ipcMain.handle("paddock:upload", (_event, input: PaddockUploadInput) => upload(input));
+  ipcMain.handle("paddock:web-posts", () => webPosts());
 }
