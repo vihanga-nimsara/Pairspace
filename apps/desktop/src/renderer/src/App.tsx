@@ -51,6 +51,7 @@ import { MeetingsPanel } from "./panels/MeetingsPanel";
 import { TimelinePanel } from "./panels/TimelinePanel";
 import { MailPanel } from "./panels/MailPanel";
 import { OverviewPanel } from "./panels/OverviewPanel";
+import { BlogPanel } from "./panels/BlogPanel";
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   constructor(props: { children: ReactNode }) {
@@ -134,6 +135,7 @@ export default function App() {
 
   const [tab, setTab] = useState<TabId>("board");
   const [overview, setOverview] = useState(true);
+  const [blogOpen, setBlogOpen] = useState(false);
   const [chatMode, setChatMode] = useState<"project" | "direct">("project");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -156,7 +158,7 @@ export default function App() {
       setPref("uiScale", 1);
       return;
     }
-    const next = Math.min(1.5, Math.max(0.75, Math.round((prefs.uiScale + delta) * 100) / 100));
+    const next = Math.min(1.5, Math.max(0.9, Math.round((prefs.uiScale + delta) * 100) / 100));
     setPref("uiScale", next);
   }
 
@@ -292,6 +294,7 @@ export default function App() {
 
   useEffect(() => {
     const off = window.pairspace?.notify?.onOpen((input) => {
+      setBlogOpen(false);
       setOverview(false);
       setSettingsOpen(false);
       setTab("chat");
@@ -373,6 +376,7 @@ export default function App() {
   const repos = github.data?.repos ?? [];
 
   function openTab(next: TabId) {
+    setBlogOpen(false);
     setTab(next);
     setOverview(false);
     setSettingsOpen(false);
@@ -397,6 +401,7 @@ export default function App() {
     }
     setJoinOpen(false);
     setJoinCode("");
+    setBlogOpen(false);
     setOverview(false);
     setTab("board");
   }
@@ -432,13 +437,14 @@ export default function App() {
         <div className="window">
         <TitleBar
           platform={window.pairspace?.platform ?? "win32"}
-          title={hub.workspace.name}
+          title={blogOpen ? "F1 Paddock Blog" : hub.workspace.name}
           sidebar={{
             collapsed: prefs.compactSidebar,
             onToggle: () => setPref("compactSidebar", !prefs.compactSidebar),
           }}
           actions={{
             onHome: () => {
+              setBlogOpen(false);
               setOverview(true);
               setSettingsOpen(false);
             },
@@ -465,10 +471,11 @@ export default function App() {
             <button
               type="button"
               className="row"
-              aria-current={overview && !settingsOpen ? "page" : undefined}
+              aria-current={overview && !settingsOpen && !blogOpen ? "page" : undefined}
               data-smoke="home"
               data-label="Home"
               onClick={() => {
+                setBlogOpen(false);
                 setOverview(true);
                 setSettingsOpen(false);
               }}
@@ -551,6 +558,29 @@ export default function App() {
         ) : null}
 
         <div className="sidebar__list">
+          <SidebarTip compact={prefs.compactSidebar} label="F1 Paddock Blog · f1paddocksl.com">
+            <button
+              type="button"
+              className="row row--tall"
+              aria-current={blogOpen ? "page" : undefined}
+              title="F1 Paddock Blog · f1paddocksl.com"
+              data-label="F1 Paddock Blog"
+              data-smoke="paddock-blog"
+              onClick={() => {
+                setBlogOpen(true);
+                setOverview(false);
+                setSettingsOpen(false);
+              }}
+            >
+              <span className="row__avatar row__avatar--f1">F1</span>
+              <span className="row__text">
+                <span className="row__title t-truncate">F1 Paddock Blog</span>
+                <span className="row__sub t-truncate">f1paddocksl.com</span>
+              </span>
+              <span className="row__trailing">Blog</span>
+            </button>
+          </SidebarTip>
+
           {visibleWorkspaces.map((workspace) => {
             const active = workspace.id === hub.workspace.id;
             const days = daysUntil(workspace.deadline);
@@ -559,12 +589,13 @@ export default function App() {
                 <button
                   type="button"
                   className="row row--tall"
-                  aria-current={active ? "page" : undefined}
+                  aria-current={active && !blogOpen ? "page" : undefined}
                   title={`${workspace.name} · ${workspace.subject}`}
                   data-label={workspace.name}
                   data-smoke={`workspace-${workspace.id}`}
                   onClick={() => {
                     hub.openWorkspace(workspace.id);
+                    setBlogOpen(false);
                     setSettingsOpen(false);
                     setOverview(false);
                     setTab("board");
@@ -668,7 +699,7 @@ export default function App() {
 
       <Main>
         <div className="main-wrap">
-          <section className="panel">
+          <section className="panel" style={blogOpen ? { display: "none" } : undefined}>
             <header className="topbar">
               <div className="topbar__title">
                 <span className="t-truncate">{hub.workspace.name}</span>
@@ -786,6 +817,12 @@ export default function App() {
               />
             ) : null}
           </section>
+
+          {blogOpen ? (
+            <section className="panel">
+              <BlogPanel />
+            </section>
+          ) : null}
         </div>
       </Main>
 

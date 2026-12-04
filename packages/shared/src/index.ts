@@ -27,5 +27,10 @@ export {
   type GmailMessageSummary,
   type GmailResult,
   type PairSpaceBridge,
+  type PaddockInput,
+  type PaddockPost,
+  type PaddockResult,
+  type PaddockStatus,
+  type PaddockUploadInput,
   type SignInResult,
 } from "./auth";

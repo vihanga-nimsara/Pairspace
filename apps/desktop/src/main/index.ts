@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, ClipboardItem, Menu, shell } from "elect
 import { join, resolve } from "node:path";
 import { initAuth } from "./auth";
 import { registerAuthIpc, registerWindowIpc } from "./ipc";
+import { registerPaddockIpc } from "./paddock";
 import { bindUpdateWindow, registerUpdater } from "./updater";
 
 const isMac = process.platform === "darwin";
@@ -254,6 +255,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   registerWindowIpc();
   registerAuthIpc();
+  registerPaddockIpc();
   void initAuth();
   registerUpdater();
   createWindow();

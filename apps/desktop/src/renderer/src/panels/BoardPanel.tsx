@@ -270,7 +270,26 @@ export function BoardPanel({ hub }: { hub: Hub }) {
                           setHover(null);
                         }}
                       >
-                        <div className="task__title">{task.title}</div>
+                        {task.column === "done" ? (
+                          <div className="task__done">
+                            <button
+                              type="button"
+                              role="checkbox"
+                              aria-checked="true"
+                              aria-label={`Mark "${task.title}" as not done`}
+                              title="Mark as not done"
+                              className="done-check"
+                              onClick={() => hub.moveTask(task.id, "todo")}
+                            >
+                              <svg viewBox="0 0 16 16" aria-hidden="true">
+                                <path d="M3.4 8.4l3.1 3.1 6.1-7" />
+                              </svg>
+                            </button>
+                            <div className="task__title task__title--done">{task.title}</div>
+                          </div>
+                        ) : (
+                          <div className="task__title">{task.title}</div>
+                        )}
                         {task.description ? (
                           <p className="task__desc">{task.description}</p>
                         ) : null}

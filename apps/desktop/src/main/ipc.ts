@@ -5,6 +5,7 @@ import {
   getAuthState,
   getAccessToken,
   connectGoogle,
+  connectGithub,
   onAuthState,
   onTokenChange,
   signIn,
@@ -95,6 +96,11 @@ export function registerAuthIpc() {
   ipcMain.handle("auth:connect-google", async () => {
     await whenAuthReady();
     return connectGoogle();
+  });
+
+  ipcMain.handle("auth:connect-github", async () => {
+    await whenAuthReady();
+    return connectGithub();
   });
 
   ipcMain.handle("github:activity", async (_event, force: unknown) => {

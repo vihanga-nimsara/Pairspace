@@ -649,6 +649,7 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
                         <div className="seg" data-smoke="font-control" role="group" aria-label="UI font">
                           {[
                             { value: "inter", label: "Inter" },
+                            { value: "geist", label: "Geist" },
                             { value: "native", label: "System" },
                           ].map((option) => (
                             <button
@@ -669,7 +670,7 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
                       description="Zoom the whole interface. Ctrl + / Ctrl − / Ctrl 0 also work."
                       control={
                         <div className="seg" data-smoke="scale-control" role="group" aria-label="Interface scale">
-                          {[80, 90, 100, 110, 125].map((value) => (
+                          {[90, 100, 110, 125].map((value) => (
                             <button
                               key={value}
                               type="button"

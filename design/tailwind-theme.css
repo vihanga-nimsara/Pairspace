@@ -26,12 +26,12 @@
   --color-surface-strong: #3a3a3a;
 
   /* ---- Foreground -------------------------------------------------------- */
-  --color-fg: #fafafa;
-  --color-fg-base: #fafafa;
-  --color-fg-muted: #aeaeae;
-  --color-fg-weak: #aeaeae;
-  --color-fg-faint: #808080;
-  --color-fg-disabled: #5c5c5c;
+  --color-fg: #ffffff;
+  --color-fg-base: #ffffff;
+  --color-fg-muted: #e8e8ee;
+  --color-fg-weak: #e8e8ee;
+  --color-fg-faint: #d4d4db;
+  --color-fg-disabled: #9a9aa2;
   --color-fg-inverse: #000000;
 
   /* ---- Interactive ------------------------------------------------------- */

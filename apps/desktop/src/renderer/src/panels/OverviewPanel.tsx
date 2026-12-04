@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Icon } from "@pairspace/ui";
 import { AssistantWall } from "../components/AssistantWall";
+import wordmark from "../assets/wordmark.png";
 import { dueLabel, formatMeeting, timeAgo } from "../lib/hub";
 import type { GithubActivityState } from "../lib/use-github-activity";
 import type { Hub } from "../lib/use-hub";
@@ -73,12 +74,21 @@ export function OverviewPanel({ hub, github }: { hub: Hub; github: GithubActivit
           glow="#ffffff"
           haze="#a3a3ab"
           glass="#5c5c64"
-          cardColors={["#0a0a0c", "#101014", "#08080a", "#121216", "#0c0c10", "#141419"]}
+          cardColors={[
+            "#ff3b30",
+            "#ff2d55",
+            "#af52de",
+            "#5856d6",
+            "#007aff",
+            "#00a3a3",
+            "#34c759",
+            "#ff9500",
+          ]}
           backdrop="radial-gradient(circle 780px at 82% -6%, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 62%), radial-gradient(circle 620px at 8% 112%, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 70%), linear-gradient(180deg, #0b0b0d 0%, #050506 55%, #000000 100%)"
           accent="#101014"
           text="#f5f5f7"
           font="var(--font-ui)"
-          badge="pairspace"
+          badgeImage={wordmark}
         />
       </div>
       <div className="overview__hint">

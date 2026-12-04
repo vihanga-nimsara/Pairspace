@@ -238,6 +238,8 @@ export type PairSpaceBridge = {
     signIn(provider: AuthProvider): Promise<SignInResult>;
     /** Link a Google identity (Gmail scopes) to the signed-in account without switching users. */
     connectGoogle(): Promise<SignInResult>;
+    /** Link a GitHub identity to the signed-in account without switching users. */
+    connectGithub(): Promise<SignInResult>;
     signInWithEmail(email: string): Promise<SignInResult>;
     verifyEmailCode(email: string, token: string): Promise<SignInResult>;
     /** Placeholder credentials + unpackaged build only. No Supabase session. */
@@ -278,4 +280,59 @@ export type PairSpaceBridge = {
     install(): Promise<void>;
     onState(listener: (state: UpdateState) => void): () => void;
   };
+  /** F1 Paddock blog publisher (separate Supabase project from PairSpace). */
+  paddock: {
+    status(): Promise<PaddockStatus>;
+    signIn(email: string, password: string): Promise<PaddockResult<PaddockStatus>>;
+    signOut(): Promise<void>;
+    list(): Promise<PaddockResult<PaddockPost[]>>;
+    save(input: PaddockInput): Promise<PaddockResult<PaddockPost>>;
+    remove(id: string): Promise<PaddockResult<null>>;
+    upload(input: PaddockUploadInput): Promise<PaddockResult<{ url: string }>>;
+  };
 };
+
+/* -----------------------------------------------------------------------------
+   F1 Paddock blog (public.blogs in the website's Supabase project)
+----------------------------------------------------------------------------- */
+
+export type PaddockStatus = {
+  configured: boolean;
+  signedIn: boolean;
+  email: string | null;
+  siteUrl: string;
+};
+
+export type PaddockPost = {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  content: string;
+  image: string | null;
+  author: string | null;
+  published: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PaddockInput = {
+  id: string | null;
+  title: string;
+  slug: string;
+  excerpt: string;
+  content: string;
+  image: string;
+  author: string;
+  published: boolean;
+};
+
+export type PaddockUploadInput = {
+  name: string;
+  type: string;
+  bytes: ArrayBuffer;
+};
+
+export type PaddockResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string };

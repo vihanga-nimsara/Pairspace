@@ -359,9 +359,17 @@ export function ContributionsPanel({
   );
   const preview = devPreview && !github.data ? devPreview : null;
 
-  const connectGithub = () => {
+  const [connectError, setConnectError] = useState<string | null>(null);
+
+  const connectGithub = async () => {
     if (auth.status !== "signed-in") return;
-    void window.pairspace.auth.signIn("github");
+    setConnectError(null);
+    const result = await window.pairspace.auth.connectGithub();
+    if (!result.ok) {
+      setConnectError(result.error);
+      return;
+    }
+    await github.refresh();
   };
 
   const addGithubTodos = (drafts: { title: string; description?: string }[]) => {
@@ -456,7 +464,7 @@ export function ContributionsPanel({
           <GithubActivityCard
             activity={github.data ?? preview}
             status={github.status}
-            error={github.error}
+            error={github.error ?? connectError}
             enabled={github.enabled}
             sample={Boolean(preview)}
             onRefresh={github.enabled ? github.refresh : undefined}

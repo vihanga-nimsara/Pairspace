@@ -1,0 +1,418 @@
+import { app, ipcMain, safeStorage } from "electron";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type {
+  PaddockInput,
+  PaddockPost,
+  PaddockResult,
+  PaddockStatus,
+  PaddockUploadInput,
+} from "@pairspace/shared";
+
+/**
+ * F1 Paddock blog publisher.
+ *
+ * The website reads posts from its own Supabase project (`public.blogs`), so
+ * this module talks to that project directly and never touches PairSpace's
+ * database. The admin JWT lives in the main process only and is encrypted with
+ * the OS keychain, matching how the PairSpace session is stored.
+ */
+
+const SUPABASE_URL = (process.env.PADDOCK_SUPABASE_URL ?? "").replace(/\/+$/, "");
+const SUPABASE_ANON_KEY = process.env.PADDOCK_SUPABASE_ANON_KEY ?? "";
+const SITE_URL = (process.env.PADDOCK_SITE_URL || "https://www.f1paddocksl.com").replace(/\/+$/, "");
+const BUCKET = "blog-images";
+const SESSION_FILE = "paddock-session.bin";
+
+const CONFIGURED =
+  Boolean(SUPABASE_URL && SUPABASE_ANON_KEY) &&
+  !SUPABASE_URL.includes("placeholder") &&
+  !SUPABASE_ANON_KEY.includes("placeholder");
+
+type Session = {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+  email: string;
+};
+
+let session: Session | null = null;
+let loaded = false;
+let loading: Promise<void> | null = null;
+let writingPlaintextWarned = false;
+
+/* -------------------------------------------------------------------------- */
+/* Encrypted session                                                          */
+/* -------------------------------------------------------------------------- */
+
+function sessionPath() {
+  return join(app.getPath("userData"), SESSION_FILE);
+}
+
+async function encryptionAvailable() {
+  try {
+    return await safeStorage.isAsyncEncryptionAvailable();
+  } catch {
+    return false;
+  }
+}
+
+async function loadSession() {
+  if (loaded) return;
+  loaded = true;
+  try {
+    if (!(await encryptionAvailable()) || !existsSync(sessionPath())) return;
+    const decrypted = await safeStorage.decryptStringAsync(readFileSync(sessionPath()));
+    const parsed = JSON.parse(decrypted.result) as Session;
+    if (parsed?.accessToken && parsed?.refreshToken) session = parsed;
+    if (decrypted.shouldReEncrypt) await persist();
+  } catch (error) {
+    console.warn("[paddock] could not read the saved session", error);
+  }
+}
+
+async function ensureLoaded() {
+  if (loaded) return;
+  if (!loading) loading = loadSession();
+  await loading;
+}
+
+async function persist() {
+  if (!(await encryptionAvailable())) {
+    if (!writingPlaintextWarned) {
+      writingPlaintextWarned = true;
+      console.warn("[paddock] OS encryption unavailable; session kept in memory only");
+    }
+    return;
+  }
+  try {
+    if (!session) {
+      if (existsSync(sessionPath())) rmSync(sessionPath());
+      return;
+    }
+    const encrypted = await safeStorage.encryptStringAsync(JSON.stringify(session));
+    writeFileSync(sessionPath(), encrypted);
+  } catch (error) {
+    console.error("[paddock] could not persist the session", error);
+  }
+}
+
+async function status(): Promise<PaddockStatus> {
+  await ensureLoaded();
+  return {
+    configured: CONFIGURED,
+    signedIn: Boolean(session && CONFIGURED),
+    email: session?.email ?? null,
+    siteUrl: SITE_URL,
+  };
+}
+
+function fail(error: unknown): { ok: false; error: string } {
+  if (error instanceof PaddockError) return { ok: false, error: error.message };
+  console.error("[paddock]", error);
+  return { ok: false, error: "Something went wrong. Try again." };
+}
+
+class PaddockError extends Error {
+  status: number;
+  constructor(message: string, status = 400) {
+    super(message);
+    this.name = "PaddockError";
+    this.status = status;
+  }
+}
+
+function decodeExpiry(token: string): number {
+  try {
+    const payload = token.split(".")[1];
+    if (!payload) return 0;
+    const json = JSON.parse(Buffer.from(payload, "base64url").toString());
+    return typeof json.exp === "number" ? json.exp : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Auth                                                                       */
+/* -------------------------------------------------------------------------- */
+
+async function signIn(email: string, password: string): Promise<PaddockResult<PaddockStatus>> {
+  if (!CONFIGURED) {
+    return {
+      ok: false,
+      error: "Add PADDOCK_SUPABASE_URL and PADDOCK_SUPABASE_ANON_KEY to .env, then restart PairSpace.",
+    };
+  }
+
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+
+  const data = (await response.json().catch(() => null)) as
+    | {
+        access_token?: string;
+        refresh_token?: string;
+        user?: { email?: string; app_metadata?: { role?: string } };
+        error_description?: string;
+        msg?: string;
+      }
+    | null;
+
+  if (!response.ok || !data?.access_token || !data.refresh_token) {
+    return {
+      ok: false,
+      error: data?.error_description || data?.msg || "Invalid email or password.",
+    };
+  }
+
+  if (data.user?.app_metadata?.role !== "admin") {
+    return { ok: false, error: "That account is not an admin of the F1 project." };
+  }
+
+  session = {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token,
+    expiresAt: decodeExpiry(data.access_token),
+    email: data.user?.email ?? email,
+  };
+  await persist();
+  return { ok: true, data: await status() };
+}
+
+async function signOut() {
+  await ensureLoaded();
+  session = null;
+  await persist();
+}
+
+async function token(): Promise<string> {
+  await ensureLoaded();
+  if (!session) throw new PaddockError("Sign in to publish.", 401);
+
+  const now = Math.floor(Date.now() / 1000);
+  if (session.expiresAt > now + 30) return session.accessToken;
+
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh_token: session.refreshToken }),
+  });
+
+  const data = (await response.json().catch(() => null)) as
+    | { access_token?: string; refresh_token?: string }
+    | null;
+
+  if (!response.ok || !data?.access_token || !data.refresh_token) {
+    session = null;
+    await persist();
+    throw new PaddockError("Your admin session expired. Sign in again.", 401);
+  }
+
+  session = {
+    ...session,
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token,
+    expiresAt: decodeExpiry(data.access_token),
+  };
+  await persist();
+  return session.accessToken;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Supabase REST                                                              */
+/* -------------------------------------------------------------------------- */
+
+async function throwSupabaseError(response: Response): Promise<never> {
+  const body = (await response.json().catch(() => null)) as
+    | { code?: string; message?: string; error_description?: string }
+    | null;
+
+  if (body?.code === "PGRST205" || /could not find the table/i.test(body?.message ?? "")) {
+    throw new PaddockError(
+      "The F1 Supabase project has no `blogs` table yet. Run admin-app/supabase-setup.sql in its SQL editor, then reload.",
+      503,
+    );
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new PaddockError("Your admin session expired or lacks permission. Sign in again.", 401);
+  }
+  if (body?.code === "23505") {
+    throw new PaddockError("That URL slug is already used by another post.", 409);
+  }
+  throw new PaddockError(
+    body?.message || body?.error_description || `Supabase answered ${response.status}.`,
+    response.status || 500,
+  );
+}
+
+async function rest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const accessToken = await token();
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+      ...(init.headers ?? {}),
+    },
+  });
+
+  if (!response.ok) await throwSupabaseError(response);
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Posts                                                                      */
+/* -------------------------------------------------------------------------- */
+
+function slugify(input: string): string {
+  return input
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+}
+
+function normalise(input: PaddockInput) {
+  const title = String(input?.title ?? "").trim();
+  const content = String(input?.content ?? "").trim();
+  if (!title) throw new PaddockError("A title is required.");
+  if (!content) throw new PaddockError("The body cannot be empty.");
+
+  const slug = slugify(String(input?.slug ?? "").trim() || title);
+  if (!slug) throw new PaddockError("Could not build a URL slug from that title.");
+
+  const excerpt = String(input?.excerpt ?? "").trim();
+  if (excerpt.length > 200) {
+    throw new PaddockError("Keep the excerpt to 200 characters or fewer.");
+  }
+
+  return {
+    title,
+    slug,
+    excerpt: excerpt || null,
+    content,
+    image: String(input?.image ?? "").trim() || null,
+    author: String(input?.author ?? "").trim() || "F1 Paddock SL",
+    published: Boolean(input?.published),
+  };
+}
+
+async function list(): Promise<PaddockResult<PaddockPost[]>> {
+  try {
+    const posts = await rest<PaddockPost[]>("blogs?select=*&order=created_at.desc&limit=500");
+    return { ok: true, data: posts };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+async function save(input: PaddockInput): Promise<PaddockResult<PaddockPost>> {
+  try {
+    const row = normalise(input);
+    if (input?.id) {
+      const rows = await rest<PaddockPost[]>(`blogs?id=eq.${encodeURIComponent(input.id)}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify(row),
+      });
+      if (!rows.length) throw new PaddockError("That post no longer exists.", 404);
+      return { ok: true, data: rows[0] };
+    }
+
+    const rows = await rest<PaddockPost[]>("blogs", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(row),
+    });
+    return { ok: true, data: rows[0] };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+async function remove(id: string): Promise<PaddockResult<null>> {
+  try {
+    await rest<null>(`blogs?id=eq.${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: { Prefer: "return=minimal" },
+    });
+    return { ok: true, data: null };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"]);
+
+async function upload(input: PaddockUploadInput): Promise<PaddockResult<{ url: string }>> {
+  try {
+    if (!IMAGE_TYPES.has(input?.type)) {
+      throw new PaddockError("Use a PNG, JPEG, WebP, GIF or AVIF image.");
+    }
+    if (input.bytes.byteLength > 8 * 1024 * 1024) {
+      throw new PaddockError("Cover images must be 8 MB or smaller.");
+    }
+
+    const accessToken = await token();
+    const ext = (input.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const safe = slugify(input.name.replace(/\.[^.]+$/, "")) || "cover";
+    const path = `${Date.now()}-${safe}.${ext || "jpg"}`;
+
+    const response = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": input.type,
+        "x-upsert": "true",
+        "cache-control": "31536000",
+      },
+      body: new Uint8Array(input.bytes),
+    });
+
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as
+        | { message?: string; error?: string }
+        | null;
+      throw new PaddockError(
+        body?.message || body?.error || "The cover image could not be uploaded.",
+        response.status,
+      );
+    }
+
+    return {
+      ok: true,
+      data: { url: `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}` },
+    };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* IPC                                                                        */
+/* -------------------------------------------------------------------------- */
+
+let registered = false;
+
+export function registerPaddockIpc() {
+  if (registered) return;
+  registered = true;
+
+  ipcMain.handle("paddock:status", () => status());
+  ipcMain.handle("paddock:sign-in", (_event, email: unknown, password: unknown) =>
+    signIn(String(email ?? "").trim(), String(password ?? "")),
+  );
+  ipcMain.handle("paddock:sign-out", () => signOut());
+  ipcMain.handle("paddock:list", () => list());
+  ipcMain.handle("paddock:save", (_event, input: PaddockInput) => save(input));
+  ipcMain.handle("paddock:remove", (_event, id: unknown) => remove(String(id ?? "")));
+  ipcMain.handle("paddock:upload", (_event, input: PaddockUploadInput) => upload(input));
+}

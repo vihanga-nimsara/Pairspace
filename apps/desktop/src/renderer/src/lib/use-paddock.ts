@@ -1,0 +1,144 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { PaddockInput, PaddockPost, PaddockResult, PaddockStatus } from "@pairspace/shared";
+
+type Paddock = NonNullable<Window["pairspace"]>["paddock"];
+
+function bridge(): Paddock | null {
+  return window.pairspace?.paddock ?? null;
+}
+
+/** State for the F1 Paddock blog studio, kept in the main process. */
+export function usePaddock() {
+  const [status, setStatus] = useState<PaddockStatus | null>(null);
+  const [posts, setPosts] = useState<PaddockPost[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const api = bridge();
+    if (!api) return;
+    void api.status().then(setStatus);
+    return () => {
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    };
+  }, []);
+
+  const flash = useCallback((message: string) => {
+    setNotice(message);
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(null), 4200);
+  }, []);
+
+  const handleFailure = useCallback((result: PaddockResult<unknown>) => {
+    if (result.ok) return false;
+    setError(result.error);
+    if (/expired|sign in/i.test(result.error)) {
+      setStatus((current) => (current ? { ...current, signedIn: false } : current));
+    }
+    return true;
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const api = bridge();
+    if (!api) return;
+    setLoading(true);
+    setError(null);
+    const result = await api.list();
+    setLoading(false);
+    if (handleFailure(result)) return;
+    if (result.ok) setPosts(result.data);
+  }, [handleFailure]);
+
+  useEffect(() => {
+    if (status?.signedIn) void refresh();
+  }, [status?.signedIn, refresh]);
+
+  const signIn = useCallback(async (email: string, password: string) => {
+    const api = bridge();
+    if (!api) return false;
+    setError(null);
+    const result = await api.signIn(email, password);
+    if (!result.ok) {
+      setError(result.error);
+      return false;
+    }
+    setStatus(result.data);
+    return true;
+  }, []);
+
+  const signOut = useCallback(async () => {
+    const api = bridge();
+    if (!api) return;
+    await api.signOut();
+    setPosts([]);
+    setStatus((current) => (current ? { ...current, signedIn: false } : current));
+  }, []);
+
+  const save = useCallback(
+    async (input: PaddockInput) => {
+      const api = bridge();
+      if (!api) return null;
+      setError(null);
+      const result = await api.save(input);
+      if (handleFailure(result)) return null;
+      if (!result.ok) return null;
+
+      const saved = result.data;
+      setPosts((current) => {
+        const rest = current.filter((post) => post.id !== saved.id);
+        return [saved, ...rest].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+      });
+      flash(saved.published ? "Published to the site." : "Draft saved.");
+      return saved;
+    },
+    [flash, handleFailure],
+  );
+
+  const remove = useCallback(
+    async (id: string) => {
+      const api = bridge();
+      if (!api) return false;
+      setError(null);
+      const result = await api.remove(id);
+      if (handleFailure(result)) return false;
+      setPosts((current) => current.filter((post) => post.id !== id));
+      flash("Post deleted.");
+      return true;
+    },
+    [flash, handleFailure],
+  );
+
+  const upload = useCallback(
+    async (file: File) => {
+      const api = bridge();
+      if (!api) return null;
+      setError(null);
+      const result = await api.upload({
+        name: file.name,
+        type: file.type,
+        bytes: await file.arrayBuffer(),
+      });
+      if (handleFailure(result)) return null;
+      if (!result.ok) return null;
+      flash("Cover uploaded.");
+      return result.data.url;
+    },
+    [flash, handleFailure],
+  );
+
+  return {
+    status,
+    posts,
+    loading,
+    error,
+    notice,
+    refresh,
+    signIn,
+    signOut,
+    save,
+    remove,
+    upload,
+  };
+}

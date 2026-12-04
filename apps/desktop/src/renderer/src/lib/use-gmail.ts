@@ -98,11 +98,16 @@ export function useGmail(auth: AuthState): GmailState {
     setError(null);
     try {
       const result = await window.pairspace.auth.connectGoogle();
-      if (!result.ok) setError(result.error);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      // Same account, but the provider token is new: pull the inbox right away.
+      await load(true);
     } catch {
       setError("Could not open Google sign-in.");
     }
-  }, []);
+  }, [load]);
 
   return { status, data, error, enabled, refresh, open, send, connect };
 }

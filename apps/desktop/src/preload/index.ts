@@ -14,6 +14,11 @@ import type {
   GmailResult,
   NativeNotification,
   PairSpaceBridge,
+  PaddockInput,
+  PaddockPost,
+  PaddockResult,
+  PaddockStatus,
+  PaddockUploadInput,
   UpdateState,
   SignInResult,
 } from "@pairspace/shared";
@@ -70,6 +75,8 @@ const bridge: PairSpaceBridge = {
       ipcRenderer.invoke("auth:sign-in", provider) as Promise<SignInResult>,
     connectGoogle: () =>
       ipcRenderer.invoke("auth:connect-google") as Promise<SignInResult>,
+    connectGithub: () =>
+      ipcRenderer.invoke("auth:connect-github") as Promise<SignInResult>,
     signInWithEmail: (email: string) =>
       ipcRenderer.invoke("auth:email", email) as Promise<SignInResult>,
     verifyEmailCode: (email: string, token: string) =>
@@ -142,6 +149,21 @@ const bridge: PairSpaceBridge = {
       ipcRenderer.invoke("gmail:message", id) as Promise<GmailResult<GmailMessage>>,
     send: (input: { to: string; subject: string; body: string }) =>
       ipcRenderer.invoke("gmail:send", input) as Promise<GmailResult<{ id: string }>>,
+  },
+  paddock: {
+    status: () => ipcRenderer.invoke("paddock:status") as Promise<PaddockStatus>,
+    signIn: (email: string, password: string) =>
+      ipcRenderer.invoke("paddock:sign-in", email, password) as Promise<
+        PaddockResult<PaddockStatus>
+      >,
+    signOut: () => ipcRenderer.invoke("paddock:sign-out") as Promise<void>,
+    list: () => ipcRenderer.invoke("paddock:list") as Promise<PaddockResult<PaddockPost[]>>,
+    save: (input: PaddockInput) =>
+      ipcRenderer.invoke("paddock:save", input) as Promise<PaddockResult<PaddockPost>>,
+    remove: (id: string) =>
+      ipcRenderer.invoke("paddock:remove", id) as Promise<PaddockResult<null>>,
+    upload: (input: PaddockUploadInput) =>
+      ipcRenderer.invoke("paddock:upload", input) as Promise<PaddockResult<{ url: string }>>,
   },
 };
 

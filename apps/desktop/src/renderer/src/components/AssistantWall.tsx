@@ -37,6 +37,8 @@ export interface AssistantWallProps {
   font?: string;
   /** Wordmark printed on the avatar sphere. Empty string hides it. */
   badge?: string;
+  /** Image shown on the avatar sphere instead of the badge text (e.g. the app wordmark). */
+  badgeImage?: string;
   /** Called when a card is clicked and brought to the centre. */
   onSelect?: (index: number, message: string) => void;
   /** Extra class name for the outer element. */
@@ -68,6 +70,17 @@ const TOTAL = -516;
 const T_END = S_START + S_T.length - 1;
 const LAG = 12.8;
 const BLUR_K = 0.17;
+
+function isLightColor(hex: string) {
+  const raw = hex.replace("#", "");
+  const v = raw.length === 3 ? raw.split("").map((c) => c + c).join("") : raw;
+  const r = parseInt(v.slice(0, 2), 16);
+  const g = parseInt(v.slice(2, 4), 16);
+  const b = parseInt(v.slice(4, 6), 16);
+  if ([r, g, b].some((n) => Number.isNaN(n))) return false;
+  // Perceived luminance, 0 (black) to 1 (white).
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.58;
+}
 
 function lookup(tab: number[], x: number) {
   if (x <= 0) return tab[0];
@@ -182,6 +195,7 @@ export function AssistantWall({
   text = "#f1ebf6",
   font = '"SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif',
   badge = "louis",
+  badgeImage,
   onSelect,
   className,
   style,
@@ -483,6 +497,24 @@ export function AssistantWall({
       cardColors && cardColors.length
         ? cardColors[Math.abs(cell.c * 3 + cell.r) % cardColors.length]
         : null;
+    const solidLight = solid ? isLightColor(solid) : false;
+    const solidText = solid ? (solidLight ? "#0c0c0e" : "#ffffff") : text;
+    const solidLine = solid
+      ? solidLight
+        ? "rgba(12, 12, 14, 0.72)"
+        : "rgba(255, 255, 255, 0.72)"
+      : line;
+    const solidRim = solid
+      ? solidLight
+        ? "rgba(12, 12, 14, 0.85)"
+        : "rgba(255, 255, 255, 0.9)"
+      : rimColor;
+    const solidMuted = (percent: number) =>
+      solid
+        ? solidLight
+          ? `rgba(12, 12, 14, ${percent / 100})`
+          : `rgba(255, 255, 255, ${percent / 100})`
+        : tx(percent);
     return (
       <div
         key={cell.key}
@@ -545,14 +577,14 @@ export function AssistantWall({
               {(["t", "b"] as const).map((k) => (
                 <linearGradient key={k} id={`${fid}-r${k}`} data-rim={k} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={CW} y2="0">
                   {H_OFF.map((o) => (
-                    <stop key={o} offset={o} style={{ stopColor: rimColor }} stopOpacity="0.2" />
+                    <stop key={o} offset={o} style={{ stopColor: solidRim }} stopOpacity="0.2" />
                   ))}
                 </linearGradient>
               ))}
               {(["l", "r"] as const).map((k) => (
                 <linearGradient key={k} id={`${fid}-r${k}`} data-rim={k} gradientUnits="userSpaceOnUse" x1="0" y1={RAD} x2="0" y2={CH - RAD}>
                   {V_OFF.map((o) => (
-                    <stop key={o} offset={o} style={{ stopColor: rimColor }} stopOpacity="0.2" />
+                    <stop key={o} offset={o} style={{ stopColor: solidRim }} stopOpacity="0.2" />
                   ))}
                 </linearGradient>
               ))}
@@ -600,7 +632,25 @@ export function AssistantWall({
                 mask: "linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)",
               }}
             />
-            {badge ? (
+            {badgeImage ? (
+              <img
+                src={badgeImage}
+                alt=""
+                draggable={false}
+                style={{
+                  position: "absolute",
+                  left: "50%",
+                  top: "50%",
+                  transform: "translate(-50%, -50%)",
+                  width: 68,
+                  height: 30,
+                  objectFit: "contain",
+                  pointerEvents: "none",
+                  userSelect: "none",
+                  filter: "drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45))",
+                }}
+              />
+            ) : badge ? (
               <div
                 style={{
                   position: "absolute",
@@ -614,7 +664,7 @@ export function AssistantWall({
                   lineHeight: 1,
                   letterSpacing: 0.25,
                   fontWeight: 300,
-                  color: "rgba(196, 150, 236, 0.95)",
+                  color: solid ? solidText : "rgba(196, 150, 236, 0.95)",
                   whiteSpace: "nowrap",
                   userSelect: "none",
                 }}
@@ -634,7 +684,7 @@ export function AssistantWall({
               lineHeight: "28.6px",
               fontWeight: 350,
               letterSpacing: -0.05,
-              color: text,
+              color: solidText,
               whiteSpace: "pre-line",
               WebkitFontSmoothing: "antialiased",
             }}
@@ -644,12 +694,12 @@ export function AssistantWall({
           <svg width={CW} height={CH} viewBox={`0 0 ${CW} ${CH}`} style={{ position: "absolute", inset: 0, overflow: "visible" }} aria-hidden="true">
             <defs>
               <linearGradient id={fid + "-l"} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={CW} y2="0">
-                <stop offset="0" style={{ stopColor: line, stopOpacity: 0.2 }} />
-                <stop offset="0.45" style={{ stopColor: line, stopOpacity: 0.17 }} />
-                <stop offset="0.68" style={{ stopColor: line, stopOpacity: 0.45 }} />
-                <stop offset="0.8" style={{ stopColor: line, stopOpacity: 1 }} />
-                <stop offset="0.9" style={{ stopColor: line, stopOpacity: 1 }} />
-                <stop offset="1" style={{ stopColor: line, stopOpacity: 0.65 }} />
+                <stop offset="0" style={{ stopColor: solidLine, stopOpacity: 0.2 }} />
+                <stop offset="0.45" style={{ stopColor: solidLine, stopOpacity: 0.17 }} />
+                <stop offset="0.68" style={{ stopColor: solidLine, stopOpacity: 0.45 }} />
+                <stop offset="0.8" style={{ stopColor: solidLine, stopOpacity: 1 }} />
+                <stop offset="0.9" style={{ stopColor: solidLine, stopOpacity: 1 }} />
+                <stop offset="1" style={{ stopColor: solidLine, stopOpacity: 0.65 }} />
               </linearGradient>
               <filter id={fid} x="-20%" y="-25%" width="140%" height="150%" colorInterpolationFilters="sRGB">
                 <feGaussianBlur stdDeviation="0 0" />
@@ -671,7 +721,7 @@ export function AssistantWall({
               fontSize: 14.6,
               lineHeight: "17px",
               letterSpacing: -0.1,
-              color: tx(86),
+              color: solidMuted(86),
               whiteSpace: "nowrap",
               WebkitFontSmoothing: "antialiased",
             }}
@@ -703,7 +753,7 @@ export function AssistantWall({
                 mask: "linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)",
               }}
             />
-            <MicGlyph color={tx(92)} />
+            <MicGlyph color={solid ? "rgba(255, 255, 255, 0.95)" : tx(92)} />
           </div>
         </div>
       </div>

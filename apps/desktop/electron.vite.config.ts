@@ -15,6 +15,16 @@ const supabaseEnv = {
   "process.env.SUPABASE_ANON_KEY": JSON.stringify(
     env.SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || "",
   ),
+  // F1 Paddock blog project (public anon key only).
+  "process.env.PADDOCK_SUPABASE_URL": JSON.stringify(
+    env.PADDOCK_SUPABASE_URL || process.env.PADDOCK_SUPABASE_URL || "",
+  ),
+  "process.env.PADDOCK_SUPABASE_ANON_KEY": JSON.stringify(
+    env.PADDOCK_SUPABASE_ANON_KEY || process.env.PADDOCK_SUPABASE_ANON_KEY || "",
+  ),
+  "process.env.PADDOCK_SITE_URL": JSON.stringify(
+    env.PADDOCK_SITE_URL || process.env.PADDOCK_SITE_URL || "https://www.f1paddocksl.com",
+  ),
 };
 
 export default defineConfig({

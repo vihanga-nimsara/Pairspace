@@ -156,33 +156,19 @@ export function whenAuthReady(): Promise<void> {
 /**
  * The GitHub provider token captured during OAuth. Never leaves the main
  * process: the renderer only receives the summarized evidence payload.
+ *
+ * Tokens are keyed by the provider that produced them (see resolveState), not
+ * by the account's primary provider, so linking Gmail to a GitHub account (or
+ * the reverse) cannot hand the wrong token to the GitHub or Gmail client.
  */
 export async function getGithubToken(): Promise<string | null> {
-  if (devUser || !client) return null;
-  try {
-    const { data } = await client.auth.getSession();
-    const session = data.session;
-    if (session?.provider_token && session.user.app_metadata?.provider === "github") {
-      return session.provider_token;
-    }
-  } catch {
-    // fall through to the encrypted copy
-  }
+  if (devUser) return null;
   return memory.get(GITHUB_TOKEN_KEY) ?? null;
 }
 
 /** Google provider token used for Gmail. Never sent to the renderer. */
 export async function getGoogleToken(): Promise<string | null> {
-  if (devUser || !client) return null;
-  try {
-    const { data } = await client.auth.getSession();
-    const session = data.session;
-    if (session?.provider_token && session.user.app_metadata?.provider === "google") {
-      return session.provider_token;
-    }
-  } catch {
-    // fall through to the encrypted copy
-  }
+  if (devUser) return null;
   return memory.get(GOOGLE_TOKEN_KEY) ?? null;
 }
 
@@ -512,30 +498,72 @@ async function openOAuth(url: string, provider: AuthProvider): Promise<SignInRes
   return resultPromise;
 }
 
-/** Link Gmail to the signed-in account without swapping users when manual linking is enabled. */
-export async function connectGoogle(): Promise<SignInResult> {
+/**
+ * Link a provider identity to the signed-in account.
+ *
+ * Important: never falls back to a normal sign-in for an unlinked provider —
+ * that would swap the whole session to the other account (and lose the
+ * workspace, the GitHub token or the Gmail token, whichever the user came from).
+ */
+async function linkProvider(
+  provider: "google" | "github",
+  scopes: string,
+): Promise<SignInResult> {
   if (PLACEHOLDER_CONFIG) return { ok: false, error: NOT_LINKED };
   if (!client) return { ok: false, error: "Supabase is not configured." };
-  if (devUser) return { ok: false, error: "Sign in with a real account to connect Gmail." };
+  if (devUser) return { ok: false, error: "Sign in with a real account first." };
   if (pendingResolve) return { ok: false, error: "A sign-in is already in progress." };
 
   if (!(await authReachable())) {
     return { ok: false, error: "Cannot reach Supabase. Check the connection and try again." };
   }
 
+  const linked = await linkedProviders();
+
+  // Already linked: a fresh sign-in with that provider returns the same user
+  // and a new provider token, so it is safe to refresh the access.
+  if (linked.includes(provider)) return signIn(provider);
+
   try {
     const { data, error } = await client.auth.linkIdentity({
-      provider: "google",
-      options: { redirectTo: REDIRECT_URI, skipBrowserRedirect: true, scopes: GMAIL_SCOPES },
+      provider,
+      options: { redirectTo: REDIRECT_URI, skipBrowserRedirect: true, scopes },
     });
-    if (!error && data?.url) return openOAuth(data.url, "google");
-  } catch {
-    // fall through to a normal Google sign-in
+    if (!error && data?.url) return openOAuth(data.url, provider);
+    if (error) return { ok: false, error: linkingHelp(provider, error.message) };
+  } catch (error) {
+    return {
+      ok: false,
+      error: linkingHelp(provider, error instanceof Error ? error.message : ""),
+    };
   }
 
-  // Manual linking may be disabled, or the identity is already linked without a
-  // stored token. A Google sign-in to the same email keeps the same account.
-  return signIn("google");
+  return { ok: false, error: linkingHelp(provider, "") };
+}
+
+async function linkedProviders(): Promise<string[]> {
+  try {
+    const { data } = await client!.auth.getUserIdentities();
+    return data?.identities?.map((identity) => identity.provider) ?? [];
+  } catch {
+    return [];
+  }
+}
+
+function linkingHelp(provider: "google" | "github", detail: string): string {
+  const label = provider === "google" ? "Google" : "GitHub";
+  const base = `Could not link ${label} to this account. In Supabase, open Authentication → Providers and enable "Manual linking", then try again.`;
+  return detail ? `${base} (${detail})` : base;
+}
+
+/** Link Gmail to the signed-in account without swapping users. */
+export async function connectGoogle(): Promise<SignInResult> {
+  return linkProvider("google", GMAIL_SCOPES);
+}
+
+/** Link GitHub to the signed-in account without swapping users. */
+export async function connectGithub(): Promise<SignInResult> {
+  return linkProvider("github", "user:email repo");
 }
 
 /* -----------------------------------------------------------------------------
