@@ -557,6 +557,39 @@ export default function App() {
           </div>
         ) : null}
 
+        <div className="sidebar__views">
+          <div className="sidebar__section">
+            <span>Project views</span>
+          </div>
+          <div className="sidebar__nav sidebar__nav--views">
+            {TABS.map((item) => (
+              <SidebarTip key={item.id} compact={prefs.compactSidebar} label={item.label}>
+                <button
+                  type="button"
+                  className="row"
+                  aria-current={
+                    !blogOpen && !overview && !settingsOpen && tab === item.id
+                      ? "page"
+                      : undefined
+                  }
+                  data-smoke={`view-${item.id}`}
+                  onClick={() => openTab(item.id)}
+                >
+                  <span className="row__icon">
+                    <Icon name={item.icon} size={14} />
+                  </span>
+                  <span className="row__text">
+                    <span className="row__title">{item.label}</span>
+                  </span>
+                  {item.id === "chat" && hub.unread + direct.unread ? (
+                    <span className="sidebar__badge">{hub.unread + direct.unread}</span>
+                  ) : null}
+                </button>
+              </SidebarTip>
+            ))}
+          </div>
+        </div>
+
         <div className="sidebar__list">
           <SidebarTip compact={prefs.compactSidebar} label="F1 Paddock Blog · f1paddocksl.com">
             <button
@@ -765,24 +798,6 @@ export default function App() {
                 </Menu>
               </div>
             </header>
-
-            <div className="tabs" role="tablist" aria-label="Project views">
-              {TABS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  className="tab"
-                  aria-selected={tab === item.id && !settingsOpen && !overview}
-                  data-smoke={`tab-${item.id}`}
-                  onClick={() => openTab(item.id)}
-                >
-                  <Icon name={item.icon} size={13} />
-                  {item.label}
-                  {item.id === "chat" && (hub.unread + direct.unread) ? <span className="tab__count">{hub.unread + direct.unread}</span> : null}
-                </button>
-              ))}
-            </div>
 
             {overview && !settingsOpen ? (
               <OverviewPanel hub={hub} github={github} />

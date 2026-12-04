@@ -103,11 +103,9 @@ export function TitleBar({
           </>
         ) : null}
 
-        <span className="titlebar__brand">
+        <span className="titlebar__brand" title={title}>
           <img className="titlebar__wordmark" src={wordmark} alt="PairSpace" />
         </span>
-        <span className="titlebar__sep">/</span>
-        <span className="titlebar__title t-truncate">{title}</span>
       </div>
 
       <div className="titlebar__drag" aria-hidden="true" />

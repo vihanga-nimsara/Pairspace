@@ -1,6 +1,6 @@
 {
   "name": "pairspace",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "private": true,
   "description": "PairSpace — a desktop group project hub",
   "workspaces": [
