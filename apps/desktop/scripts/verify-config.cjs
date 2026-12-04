@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const url = process.env.SUPABASE_URL;
+const paddockUrl = process.env.PADDOCK_SUPABASE_URL;
 if (!url) {
   console.error("SUPABASE_URL is missing; refusing to publish an unconfigured app.");
   process.exit(1);
@@ -25,4 +26,15 @@ if (!source.includes(url)) {
   console.error("The Supabase URL was not baked into out/main. Check the build env.");
   process.exit(1);
 }
-console.log("Supabase config is baked into the release bundle.");
+
+if (!paddockUrl) {
+  console.error("PADDOCK_SUPABASE_URL is missing; refusing to publish without the Paddock blog studio.");
+  process.exit(1);
+}
+
+if (!source.includes(paddockUrl)) {
+  console.error("The Paddock Supabase URL was not baked into out/main. Check the build env.");
+  process.exit(1);
+}
+
+console.log("Supabase and Paddock config are baked into the release bundle.");

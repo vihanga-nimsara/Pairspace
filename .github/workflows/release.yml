@@ -35,6 +35,9 @@ jobs:
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          PADDOCK_SUPABASE_URL: ${{ vars.PADDOCK_SUPABASE_URL }}
+          PADDOCK_SUPABASE_ANON_KEY: ${{ vars.PADDOCK_SUPABASE_ANON_KEY }}
+          PADDOCK_SITE_URL: ${{ vars.PADDOCK_SITE_URL }}
 
       - name: Verify Supabase config
         working-directory: apps/desktop
@@ -42,6 +45,9 @@ jobs:
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          PADDOCK_SUPABASE_URL: ${{ vars.PADDOCK_SUPABASE_URL }}
+          PADDOCK_SUPABASE_ANON_KEY: ${{ vars.PADDOCK_SUPABASE_ANON_KEY }}
+          PADDOCK_SITE_URL: ${{ vars.PADDOCK_SITE_URL }}
 
       - name: Package
         working-directory: apps/desktop
