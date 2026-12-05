@@ -40,6 +40,7 @@ const CALLBACK_PORT = 53682;
 const REDIRECT_URI = `http://127.0.0.1:${CALLBACK_PORT}/auth/callback`;
 const SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000;
 const SESSION_FILE = "session.bin";
+const PROVIDER_FILE = "providers.bin";
 const GITHUB_TOKEN_KEY = "pairspace.github.provider_token";
 const GOOGLE_TOKEN_KEY = "pairspace.google.provider_token";
 const GMAIL_SCOPES =
@@ -58,6 +59,10 @@ let warnedAboutPlaintext = false;
 
 function sessionPath() {
   return join(app.getPath("userData"), SESSION_FILE);
+}
+
+function providerPath() {
+  return join(app.getPath("userData"), PROVIDER_FILE);
 }
 
 async function encryptionAvailable(): Promise<boolean> {
@@ -95,6 +100,44 @@ async function persistSession() {
     writeFileSync(sessionPath(), encrypted);
   } catch (error) {
     console.error("[auth] could not persist the session", error);
+  }
+}
+
+/**
+ * Provider tokens live in their own encrypted file. Supabase only returns
+ * `provider_token` during the OAuth exchange, so keeping a dedicated copy makes
+ * GitHub/Gmail connections survive an app restart even when the auth session
+ * refreshes without that field.
+ */
+async function loadProviderTokens() {
+  try {
+    if (!(await encryptionAvailable()) || !existsSync(providerPath())) return;
+    const decrypted = await safeStorage.decryptStringAsync(readFileSync(providerPath()));
+    const parsed = JSON.parse(decrypted.result) as Record<string, string>;
+    for (const key of [GITHUB_TOKEN_KEY, GOOGLE_TOKEN_KEY]) {
+      if (typeof parsed[key] === "string" && parsed[key]) memory.set(key, parsed[key]);
+    }
+  } catch (error) {
+    console.warn("[auth] could not read the saved provider tokens", error);
+  }
+}
+
+async function persistProviderTokens() {
+  if (!(await encryptionAvailable())) return;
+  try {
+    const payload: Record<string, string> = {};
+    for (const key of [GITHUB_TOKEN_KEY, GOOGLE_TOKEN_KEY]) {
+      const value = memory.get(key);
+      if (value) payload[key] = value;
+    }
+    if (Object.keys(payload).length === 0) {
+      rmSync(providerPath(), { force: true });
+      return;
+    }
+    const encrypted = await safeStorage.encryptStringAsync(JSON.stringify(payload));
+    writeFileSync(providerPath(), encrypted);
+  } catch (error) {
+    console.error("[auth] could not persist the provider tokens", error);
   }
 }
 
@@ -163,12 +206,14 @@ export function whenAuthReady(): Promise<void> {
  */
 export async function getGithubToken(): Promise<string | null> {
   if (devUser) return null;
+  if (!memory.get(GITHUB_TOKEN_KEY)) await loadProviderTokens();
   return memory.get(GITHUB_TOKEN_KEY) ?? null;
 }
 
 /** Google provider token used for Gmail. Never sent to the renderer. */
 export async function getGoogleToken(): Promise<string | null> {
   if (devUser) return null;
+  if (!memory.get(GOOGLE_TOKEN_KEY)) await loadProviderTokens();
   return memory.get(GOOGLE_TOKEN_KEY) ?? null;
 }
 
@@ -191,6 +236,7 @@ async function resolveState(session: Session): Promise<AuthState> {
     const provider = oauthProvider ?? session.user.app_metadata?.provider;
     memory.set(provider === "google" ? GOOGLE_TOKEN_KEY : GITHUB_TOKEN_KEY, session.provider_token);
     await persistSession();
+    await persistProviderTokens();
     if (session.user.app_metadata?.provider !== "github") return base;
     try {
       const res = await fetch("https://api.github.com/user", {
@@ -307,6 +353,7 @@ export async function initAuth() {
 
 async function doInit() {
   await loadSession();
+  await loadProviderTokens();
 
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     emit({ status: "unconfigured" });
@@ -620,6 +667,7 @@ export async function signOut(): Promise<void> {
   memory.clear();
   try {
     rmSync(sessionPath(), { force: true });
+    rmSync(providerPath(), { force: true });
   } catch {
     // nothing to remove
   }

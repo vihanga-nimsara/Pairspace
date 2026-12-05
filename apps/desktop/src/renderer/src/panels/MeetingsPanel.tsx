@@ -10,6 +10,7 @@ import {
   Select,
 } from "@pairspace/ui";
 import type { CalBooking } from "@pairspace/shared";
+import { MeetingCalendar } from "../components/MeetingCalendar";
 import { formatMeeting, resolveMember, type Meeting } from "../lib/hub";
 import { useCalcom, type CalcomState } from "../lib/use-calcom";
 import type { Hub } from "../lib/use-hub";
@@ -27,6 +28,9 @@ function ScheduleDialog({ hub, onClose }: { hub: Hub; onClose: () => void }) {
   const [duration, setDuration] = useState(60);
   const [notes, setNotes] = useState("");
   const [actions, setActions] = useState("");
+  const [attendees, setAttendees] = useState<string[]>(() =>
+    hub.workspace.members.map((member) => member.id)
+  );
 
   function submit() {
     if (!title.trim() || !when) return;
@@ -35,6 +39,7 @@ function ScheduleDialog({ hub, onClose }: { hub: Hub; onClose: () => void }) {
       when,
       duration,
       notes: notes.trim(),
+      attendees,
       actions: actions
         .split("\n")
         .map((line) => line.trim())
@@ -70,10 +75,10 @@ function ScheduleDialog({ hub, onClose }: { hub: Hub; onClose: () => void }) {
           </label>
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 140px", gap: 12 }}>
-            <label className="field">
+            <div className="field">
               <span className="field__label">When</span>
-              <Input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} />
-            </label>
+              <MeetingCalendar value={when} onChange={setWhen} />
+            </div>
             <label className="field">
               <span className="field__label">Minutes</span>
               <Select
@@ -88,6 +93,36 @@ function ScheduleDialog({ hub, onClose }: { hub: Hub; onClose: () => void }) {
                 ]}
               />
             </label>
+          </div>
+
+          <div className="field">
+            <span className="field__label">Team</span>
+            <div className="meet-team" role="group" aria-label="Meeting attendees">
+              {hub.workspace.members.map((member) => {
+                const on = attendees.includes(member.id);
+                return (
+                  <button
+                    key={member.id}
+                    type="button"
+                    className="meet-team__member"
+                    data-on={on ? "true" : undefined}
+                    aria-pressed={on}
+                    title={member.name}
+                    onClick={() =>
+                      setAttendees((current) =>
+                        on
+                          ? current.filter((id) => id !== member.id)
+                          : [...current, member.id]
+                      )
+                    }
+                  >
+                    <Avatar name={member.name} src={member.avatarUrl} size="sm" />
+                    <span className="meet-team__name">{member.name.split(" ")[0]}</span>
+                    {on ? <Icon name="check" size={11} /> : null}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <label className="field">

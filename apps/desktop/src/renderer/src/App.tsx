@@ -33,6 +33,7 @@ import { useDemoHub, useSupabaseHub } from "./lib/use-supabase-hub";
 import { useGithubActivity } from "./lib/use-github-activity";
 import { useGmail } from "./lib/use-gmail";
 import { useDirectChat } from "./lib/use-direct-chat";
+import { projectHue, projectHues, projectInitials, setProjectHue } from "./lib/project-avatar";
 import { isSupabaseConfigured } from "./lib/supabase";
 import {
   MEMBER_BY_ID,
@@ -564,9 +565,7 @@ export default function App() {
         ) : null}
 
         <div className="sidebar__views">
-          <div className="sidebar__section">
-            <span>Project views</span>
-          </div>
+          <hr className="sidebar__rule" aria-hidden="true" />
           <div className="sidebar__nav sidebar__nav--views">
             {TABS.map((item) => (
               <SidebarTip key={item.id} compact={prefs.compactSidebar} label={item.label}>
@@ -642,7 +641,11 @@ export default function App() {
                 >
                   <span
                     className="row__avatar"
-                    style={active ? { background: "var(--accent-solid)", color: "#ffffff" } : undefined}
+                    style={
+                      active
+                        ? { background: "var(--accent-solid)", color: "#ffffff" }
+                        : { background: projectHue(workspace.name), color: "#ffffff" }
+                    }
                   >
                     {workspaceInitials(workspace.name)}
                   </span>
@@ -740,6 +743,19 @@ export default function App() {
                 <div className="t-sm" style={{ color: "var(--text)" }}>{user.name}</div>
                 <div className="t-caption t-truncate" style={{ maxWidth: 180 }}>{user.email ?? "Signed in"}</div>
               </div>
+              <MenuSeparator />
+              <MenuItem onSelect={() => setPref("theme", "light")}>
+                <Icon name="sun" size={14} /> Light
+                {prefs.theme === "light" ? <Icon name="check" size={12} style={{ marginLeft: "auto" }} /> : null}
+              </MenuItem>
+              <MenuItem onSelect={() => setPref("theme", "dark")}>
+                <Icon name="moon" size={14} /> Dark
+                {prefs.theme === "dark" ? <Icon name="check" size={12} style={{ marginLeft: "auto" }} /> : null}
+              </MenuItem>
+              <MenuItem onSelect={() => setPref("theme", "system")}>
+                <Icon name="monitor" size={14} /> System
+                {prefs.theme === "system" ? <Icon name="check" size={12} style={{ marginLeft: "auto" }} /> : null}
+              </MenuItem>
               <MenuSeparator />
               <MenuItem data-smoke="settings-item" onSelect={() => openSettings()}>
                 <Icon name="settings" size={14} /> Settings
@@ -1119,9 +1135,11 @@ function NewWorkspaceDialog({
   const [name, setName] = useState("");
   const [subject, setSubject] = useState("");
   const [deadline, setDeadline] = useState(new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10));
+  const [hue, setHue] = useState(projectHues()[0]);
 
   function submit() {
     if (!name.trim()) return;
+    setProjectHue(name.trim(), hue);
     onCreate({
       name: name.trim(),
       subject: subject.trim() || "No subject yet",
@@ -1146,6 +1164,32 @@ function NewWorkspaceDialog({
         }
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div className="project-avatar-picker">
+            <span
+              className="project-avatar-preview"
+              style={{ background: hue }}
+              aria-hidden="true"
+            >
+              {projectInitials(name)}
+            </span>
+            <span className="project-avatar-text">
+              <span className="field__label">Project avatar</span>
+              <span className="t-caption">Pick a colour for the sidebar card.</span>
+              <span className="project-swatches" role="group" aria-label="Project avatar colour">
+                {projectHues().map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    className="project-swatch"
+                    aria-label={`Use ${color}`}
+                    aria-pressed={hue === color}
+                    style={{ background: color }}
+                    onClick={() => setHue(color)}
+                  />
+                ))}
+              </span>
+            </span>
+          </div>
           <label className="field">
             <span className="field__label">Project name</span>
             <Input

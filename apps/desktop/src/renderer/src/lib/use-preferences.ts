@@ -8,7 +8,7 @@ export type Preferences = {
   notifyDue: boolean;
   notifyDigest: boolean;
   uiScale: number;
-  theme: "opencode" | "apple-dark";
+  theme: "dark" | "light" | "system";
   font: "inter" | "native" | "geist";
   /** Remote URL or data URL for the custom blurred app background. */
   backgroundImage: string;
@@ -28,7 +28,7 @@ const DEFAULTS: Preferences = {
   notifyDue: true,
   notifyDigest: false,
   uiScale: 1,
-  theme: "opencode",
+  theme: "dark",
   font: "inter",
   backgroundImage: "",
   backgroundBlur: 28,
@@ -45,6 +45,13 @@ function read(): Preferences {
     }
     if (parsed.font !== "inter" && parsed.font !== "native" && parsed.font !== "geist") {
       parsed.font = DEFAULTS.font;
+    }
+    const legacyTheme = parsed.theme as string;
+    if (legacyTheme === "opencode" || legacyTheme === "apple-dark") {
+      parsed.theme = "dark";
+    }
+    if (parsed.theme !== "dark" && parsed.theme !== "light" && parsed.theme !== "system") {
+      parsed.theme = DEFAULTS.theme;
     }
     if (typeof parsed.backgroundImage !== "string") {
       parsed.backgroundImage = DEFAULTS.backgroundImage;
@@ -83,13 +90,26 @@ export function usePreferences() {
   }, [prefs.font]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = prefs.theme;
+    const media = window.matchMedia("(prefers-color-scheme: light)");
+    const apply = () => {
+      const theme =
+        prefs.theme === "system" ? (media.matches ? "light" : "dark") : prefs.theme;
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.colorScheme = theme;
+    };
+    apply();
+    if (prefs.theme !== "system") return;
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [prefs.theme]);
+
+  useEffect(() => {
     try {
       window.pairspace?.window?.setZoom(Math.max(0.8, prefs.uiScale));
     } catch {
       // no bridge (browser preview); the preference still applies next launch
     }
-  }, [prefs.uiScale, prefs.theme]);
+  }, [prefs.uiScale]);
 
   // Custom background: a fixed, blurred image behind every surface.
   useEffect(() => {

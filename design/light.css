@@ -1,0 +1,197 @@
+/* =============================================================================
+   Light theme
+   -----------------------------------------------------------------------------
+   The shell is token-driven, so the palette swap does most of the work. These
+   overrides also cover the few surfaces that were hand-painted for the dark
+   canvas (home cards, editor wells, raised lists and the glass title mark).
+============================================================================= */
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f7f7f8;
+  --bg-deep: #efeff2;
+  --bg-frame: #e9e9ee;
+  --bg-base: #ffffff;
+
+  --surface: rgba(9, 9, 11, 0.045);
+  --surface-hover: rgba(9, 9, 11, 0.06);
+  --surface-active: rgba(9, 9, 11, 0.09);
+  --surface-raised: #ffffff;
+  --surface-raised-hover: #f4f4f6;
+  --surface-raised-active: #ededf1;
+  --surface-strong: #d4d4d8;
+  --surface-inset: rgba(9, 9, 11, 0.045);
+  --surface-float: #ffffff;
+  --input-bg: #ffffff;
+
+  --text: #18181b;
+  --text-base: #18181b;
+  --text-strong: #09090b;
+  --text-subdued: #3f3f46;
+  --text-weak: #52525b;
+  --text-muted: #52525b;
+  --text-faint: #71717a;
+  --text-weaker: #71717a;
+  --text-disabled: #a1a1aa;
+  --text-inverse: #ffffff;
+
+  --accent: #3b5cf6;
+  --accent-solid: #3b5cf6;
+  --accent-hover: #3151e8;
+  --accent-press: #2844c9;
+  --accent-text: #2f4cd8;
+  --accent-soft: rgba(59, 92, 246, 0.1);
+  --accent-ring: #4f6ef7;
+  --on-accent: #ffffff;
+
+  --button-primary: #18181b;
+  --button-primary-text: #ffffff;
+  --button-secondary: rgba(9, 9, 11, 0.06);
+  --button-secondary-hover: rgba(9, 9, 11, 0.11);
+  --button-ghost-hover: rgba(9, 9, 11, 0.05);
+
+  --live: #2f9e55;
+  --live-glow: rgba(47, 158, 85, 0.14);
+  --success: #2f9e55;
+  --success-bg: #e8f6ec;
+  --success-border: #9fd8ae;
+
+  --warning: #a86f00;
+  --warning-bg: #fff5df;
+  --warning-border: #e6c56d;
+
+  --error: #c0342f;
+  --error-bg: #fdeceb;
+  --error-border: #f0a6a3;
+
+  --info: #087f8f;
+  --info-bg: #e8f7fa;
+  --info-border: #8fd4df;
+
+  --border: rgba(9, 9, 11, 0.12);
+  --border-weak: rgba(9, 9, 11, 0.09);
+  --border-weaker: rgba(9, 9, 11, 0.07);
+  --border-strong: rgba(9, 9, 11, 0.22);
+  --border-focus: #4f6ef7;
+  --border-selected: #4f6ef7;
+  --divider: rgba(9, 9, 11, 0.07);
+  --focus-ring: 0 0 0 2px #4f6ef7;
+
+  --alpha-dark-30: rgba(9, 9, 11, 0.12);
+  --alpha-dark-40: rgba(9, 9, 11, 0.16);
+  --alpha-dark-60: rgba(9, 9, 11, 0.36);
+
+  --elevation-raised: 0 1px 2px rgba(9, 9, 11, 0.08),
+    0 0 0 0.5px rgba(9, 9, 11, 0.08);
+  --elevation-floating: 0 8px 20px rgba(9, 9, 11, 0.1),
+    0 0 0 0.5px rgba(9, 9, 11, 0.08);
+  --elevation-overlay: 0 18px 40px rgba(9, 9, 11, 0.16),
+    0 0 0 0.5px rgba(9, 9, 11, 0.1);
+  --elevation-input: 0 1px 2px rgba(9, 9, 11, 0.04),
+    0 0 0 0.5px rgba(9, 9, 11, 0.1);
+  --elevation-button-neutral: 0 1px 2px rgba(9, 9, 11, 0.08),
+    0 0 0 0.5px rgba(9, 9, 11, 0.1);
+}
+
+[data-theme="light"] .window,
+[data-theme="light"] .app {
+  background: var(--bg-frame);
+}
+
+[data-theme="light"] .panel {
+  background: var(--bg);
+  box-shadow: 0 0 0 0.5px var(--border-weaker);
+}
+
+[data-theme="light"] .titlebar {
+  background: transparent;
+}
+
+[data-theme="light"] .titlebar__wordmark {
+  filter: invert(1);
+  opacity: 0.9;
+}
+
+[data-theme="light"] .sidebar__footer {
+  background: transparent;
+}
+
+[data-theme="light"] .settings-list {
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-theme="light"] .column {
+  background: rgba(9, 9, 11, 0.035);
+}
+
+[data-theme="light"] .task {
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.06),
+    0 0 0 0.5px rgba(9, 9, 11, 0.07);
+}
+
+[data-theme="light"] .kt-card {
+  background: linear-gradient(
+    158deg,
+    #ffffff 0%,
+    #f5f5f8 46%,
+    #ececf1 100%
+  );
+  box-shadow: inset 0 1px 0 #ffffff, 0 14px 34px rgba(9, 9, 11, 0.08);
+}
+
+[data-theme="light"] .kt-card__review {
+  color: #52525b;
+}
+
+[data-theme="light"] .kt-card__name {
+  color: #18181b;
+}
+
+[data-theme="light"] .kt-card__handle {
+  color: #71717a;
+}
+
+[data-theme="light"] .rich,
+[data-theme="light"] .blog__publish,
+[data-theme="light"] .file-list,
+[data-theme="light"] .gantt,
+[data-theme="light"] .contrib,
+[data-theme="light"] .blog-stat,
+[data-theme="light"] .blog__review-note {
+  background: rgba(9, 9, 11, 0.03);
+}
+
+[data-theme="light"] .blog__article-cover {
+  background: #ececf1;
+}
+
+[data-theme="light"] .rich__surface blockquote,
+[data-theme="light"] .rich-text blockquote {
+  border-left-color: rgba(9, 9, 11, 0.18);
+}
+
+[data-theme="light"] .scrim {
+  background: rgba(9, 9, 11, 0.36);
+}
+
+[data-theme="light"] .report {
+  background: #ffffff;
+  color: #111111;
+}
+
+[data-theme="light"] .mail-from,
+[data-theme="light"] .notification:hover,
+[data-theme="light"] .file-row:hover {
+  background: rgba(9, 9, 11, 0.04);
+}
+
+[data-theme="light"] .blog__account {
+  background: rgba(9, 9, 11, 0.035);
+}
+
+[data-theme="light"] .meet-cal {
+  background: rgba(9, 9, 11, 0.03);
+}

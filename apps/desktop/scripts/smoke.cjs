@@ -290,6 +290,10 @@ app.whenReady().then(async () => {
     await wait(250);
     const settingsOpen = await exec(`!!document.querySelector(".settings-screen")`);
     const scaleControl = await exec(`!!document.querySelector('[data-smoke="scale-control"]')`);
+    const themeControl = await exec(`!!document.querySelector('[data-smoke="theme-control"]')`);
+    await click('[data-smoke="theme-control"] .seg__item:nth-child(2)');
+    const themeLight = await exec(`document.documentElement.dataset.theme === "light"`);
+    await click('[data-smoke="theme-control"] .seg__item:nth-child(1)');
     const fontControl = await exec(`!!document.querySelector('[data-smoke="font-control"]')`);
     await click('[data-smoke="font-control"] .seg__item:nth-child(3)');
     const fontNative = await exec(`document.documentElement.dataset.font === "native"`);
@@ -310,7 +314,7 @@ app.whenReady().then(async () => {
     const overviewCards = await exec(`document.querySelectorAll('[data-smoke="overview"] .kt-card').length`);
     const homeFromSettings = await exec(`!document.querySelector(".settings-screen") && !!document.querySelector('[data-smoke="overview"]')`);
 
-    chrome = { toggleClicked, collapsed, tooltipHovered, tooltipShown, searchHidden, titlebarToggleClicked, expandedAgain, joinClicked, joinOpen, accountClicked, settingsClicked, settingsOpen, scaleControl, fontControl, fontNative, profileOpened, profilePage, backClicked, settingsClosed, homeClicked, overviewOpen, overviewCards, homeFromSettings };
+    chrome = { toggleClicked, collapsed, tooltipHovered, tooltipShown, searchHidden, titlebarToggleClicked, expandedAgain, joinClicked, joinOpen, accountClicked, settingsClicked, settingsOpen, scaleControl, themeControl, themeLight, fontControl, fontNative, profileOpened, profilePage, backClicked, settingsClosed, homeClicked, overviewOpen, overviewCards, homeFromSettings };
   }
 
   console.log(JSON.stringify({ composer, chrome }, null, 2));
@@ -390,6 +394,7 @@ app.whenReady().then(async () => {
     }
     if (!chrome.settingsOpen) failures.push("settings screen did not open");
     if (!chrome.scaleControl) failures.push("interface scale control missing");
+    if (!chrome.themeControl || !chrome.themeLight) failures.push("light theme switch is missing");
     if (!chrome.fontControl || !chrome.fontNative) failures.push("UI font switch is missing");
     if (!chrome.profileOpened || !chrome.profilePage) failures.push("profile settings page missing");
     if (!chrome.settingsClosed) failures.push("settings screen did not close");

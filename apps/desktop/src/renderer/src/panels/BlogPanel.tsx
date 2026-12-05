@@ -256,6 +256,12 @@ function Studio({
   role: PaddockRole;
 }) {
   const admin = role === "admin";
+  const accountName = email
+    .split("@")[0]
+    .replace(/[._-]+/g, " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase())
+    .replace(/\s+/g, " ")
+    .trim() || "Paddock account";
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saved, setSaved] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -619,8 +625,20 @@ function Studio({
         </div>
 
         <div className="blog__rail-foot">
-          <span className="t-caption t-truncate">{email}</span>
+          <div className="blog__account">
+            <span className="blog__account-avatar" aria-hidden="true">
+              {accountName.slice(0, 2).toUpperCase()}
+            </span>
+            <span className="blog__account-text">
+              <span className="blog__account-name t-truncate">{accountName}</span>
+              <span className="blog__account-email t-truncate">{email}</span>
+            </span>
+            <Badge tone={admin ? "live" : "neutral"} className="blog__account-role">
+              {admin ? "Admin" : "Editor"}
+            </Badge>
+          </div>
           <button type="button" className="blog__signout" onClick={() => void paddock.signOut()}>
+            <Icon name="leave" size={12} />
             Sign out
           </button>
         </div>

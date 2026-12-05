@@ -480,13 +480,14 @@ export function useSupabaseHub(auth: AuthState): Hub {
     await client.from("meeting_actions").update({ task_id: taskId }).eq("id", itemId);
   }, [meetings, activeId, auth]);
 
-  const addMeeting = useCallback(async (input: { title: string; when: string; duration: number; notes: string; actions: string[] }) => {
+  const addMeeting = useCallback(async (input: { title: string; when: string; duration: number; notes: string; actions: string[]; attendees?: string[] }) => {
     const id = newId();
     const me = auth.status === "signed-in" ? auth.user.id : null;
     const actions = input.actions.map((text) => ({ id: newId(), text }));
+    const attendeeIds = input.attendees ?? workspace?.members.map((m) => m.id) ?? [];
     const newMeeting: Meeting = {
       id, workspaceId: activeId ?? "", title: input.title, when: input.when, duration: input.duration,
-      attendees: workspace?.members.map((m) => m.id) ?? [], notes: input.notes,
+      attendees: attendeeIds, notes: input.notes,
       actionItems: actions.map((action) => ({ id: action.id, text: action.text, done: false })),
     };
     setMeetings((cur) => [...cur, newMeeting]);
@@ -497,7 +498,7 @@ export function useSupabaseHub(auth: AuthState): Hub {
     if (actions.length) {
       await client.from("meeting_actions").insert(actions.map((action, i) => ({ id: action.id, meeting_id: id, text: action.text, done: false, position: i })));
     }
-    const memberIds = (workspace?.members.map((m) => m.id) ?? []).map(uuidOrNull).filter((value): value is string => Boolean(value));
+    const memberIds = attendeeIds.map(uuidOrNull).filter((value): value is string => Boolean(value));
     if (memberIds.length) {
       await client.from("meeting_attendees").insert(memberIds.map((uid) => ({ meeting_id: id, user_id: uid, attended: false })));
     }

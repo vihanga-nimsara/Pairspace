@@ -3,6 +3,7 @@
 @import "../../../../../../design/tokens.css";
 @import "./blog.css";
 @import "./timeline.css";
+@import "../../../../../../design/light.css";
 
 /* The app is always dark; `dark:` utilities key off this class. */
 @custom-variant dark (&:where(.dark, .dark *));

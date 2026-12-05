@@ -622,12 +622,13 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
                     />
                     <Setting
                       label="Theme"
-                      description="OpenCode is the default. Apple Dark uses the apple-dark palette."
+                      description="Light, dark, or follow the operating system."
                       control={
                         <div className="seg" data-smoke="theme-control" role="group" aria-label="Theme">
                           {[
-                            { value: "opencode", label: "OpenCode" },
-                            { value: "apple-dark", label: "Apple Dark" },
+                            { value: "dark", label: "Dark" },
+                            { value: "light", label: "Light" },
+                            { value: "system", label: "System" },
                           ].map((option) => (
                             <button
                               key={option.value}

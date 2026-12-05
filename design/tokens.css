@@ -5660,3 +5660,181 @@ html[data-reduce-motion="true"] .kt-track {
     padding: 15px;
   }
 }
+
+/* Sidebar divider between the project actions and the view list. */
+.sidebar__rule {
+  margin: 12px 8px 8px;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.sidebar--collapsed .sidebar__rule {
+  margin-inline: 6px;
+}
+
+/* New project avatar picker */
+.project-avatar-picker {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 2px 0 6px;
+}
+.project-avatar-preview {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  border-radius: 16px;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.project-avatar-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.project-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.project-swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.project-swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text);
+}
+
+/* Meeting calendar */
+.meet-cal {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.035);
+}
+.meet-cal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.meet-cal__head button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.meet-cal__head button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.meet-cal__month {
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--text);
+}
+.meet-cal__weekdays,
+.meet-cal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.meet-cal__weekdays {
+  font-size: 10px;
+  color: var(--text-disabled);
+  text-align: center;
+}
+.meet-cal__day {
+  height: 31px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-weak);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.meet-cal__day:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.meet-cal__day[data-today="true"]:not([data-selected="true"]) {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.meet-cal__day[data-selected="true"] {
+  background: var(--text);
+  color: var(--text-inverse);
+  font-weight: 600;
+}
+.meet-cal__times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+.meet-cal__time {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-weak);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.meet-cal__time:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.meet-cal__time[data-selected="true"] {
+  background: var(--accent-solid);
+  color: #ffffff;
+}
+
+/* Meeting team selector */
+.meet-team {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.meet-team__member {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px 4px 4px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-faint);
+  font-size: 11.5px;
+  cursor: pointer;
+  opacity: 0.55;
+}
+.meet-team__member:hover {
+  opacity: 0.8;
+}
+.meet-team__member[data-on="true"] {
+  opacity: 1;
+  background: var(--surface-raised);
+  color: var(--text);
+}
+.meet-team__name {
+  line-height: 1;
+}

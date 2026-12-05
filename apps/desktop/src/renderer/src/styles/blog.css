@@ -1314,3 +1314,65 @@
   justify-content: flex-end;
   gap: 6px;
 }
+
+/* ---- Studio account card ------------------------------------------------- */
+
+.blog__rail-foot {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px;
+}
+
+.blog__account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.blog__account-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 999px;
+  background: var(--accent-solid);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.blog__account-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.blog__account-name {
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--text);
+}
+
+.blog__account-email {
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+
+.blog__account-role {
+  flex: 0 0 auto;
+}
+
+.blog__signout {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  margin-left: 0;
+}

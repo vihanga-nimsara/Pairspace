@@ -185,7 +185,14 @@ export function useHub() {
   );
 
   const addMeeting = useCallback(
-    (input: { title: string; when: string; duration: number; notes: string; actions: string[] }) => {
+    (input: {
+      title: string;
+      when: string;
+      duration: number;
+      notes: string;
+      actions: string[];
+      attendees?: string[];
+    }) => {
       setMeetings((current) => [
         ...current,
         {
@@ -194,7 +201,7 @@ export function useHub() {
           title: input.title,
           when: input.when,
           duration: input.duration,
-          attendees: workspace.members.map((member) => member.id),
+          attendees: input.attendees ?? workspace.members.map((member) => member.id),
           notes: input.notes,
           actionItems: input.actions.map((text, index) => ({ id: `a${Date.now()}-${index}`, text, done: false })),
         },
