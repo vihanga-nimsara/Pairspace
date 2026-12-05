@@ -403,6 +403,7 @@ async function upload(input: PaddockUploadInput): Promise<PaddockResult<{ url: s
 
 const STORIES_URL = `${SITE_URL}/stories`;
 let webCache: { at: number; posts: PaddockWebPost[] } | null = null;
+let webFailedAt = 0;
 
 function decodeEntities(value: string): string {
   return value
@@ -464,6 +465,14 @@ async function webPosts(): Promise<PaddockResult<PaddockWebPost[]>> {
       return { ok: true, data: webCache.posts };
     }
 
+    // A DNS or offline blip should not be retried on every mount.
+    if (webFailedAt && Date.now() - webFailedAt < 60_000) {
+      return {
+        ok: false,
+        error: "Cannot reach f1paddocksl.com. Check the connection and try again.",
+      };
+    }
+
     const response = await fetch(STORIES_URL, {
       headers: { "user-agent": "PairSpace desktop" },
       cache: "no-store",
@@ -474,9 +483,21 @@ async function webPosts(): Promise<PaddockResult<PaddockWebPost[]>> {
 
     const posts = parseStories(await response.text());
     webCache = { at: Date.now(), posts };
+    webFailedAt = 0;
     return { ok: true, data: posts };
   } catch (error) {
-    return fail(error);
+    if (error instanceof PaddockError) return fail(error);
+
+    webFailedAt = Date.now();
+    const code =
+      (error as { cause?: { code?: string } })?.cause?.code ??
+      (error as { code?: string })?.code ??
+      "network";
+    console.warn("[paddock] website stories unavailable:", code);
+    return {
+      ok: false,
+      error: "Cannot reach f1paddocksl.com. Check the connection and try again.",
+    };
   }
 }
 
