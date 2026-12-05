@@ -141,7 +141,7 @@
   --content-width: 720px;
 
   /* ---- Type --------------------------------------------------------------- */
-  --font-ui: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-ui: "Inter Variable", "Inter", "Sinhala Samadi", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --text-xs: 12px;
   --text-sm: 13px;
@@ -4635,8 +4635,8 @@ html[data-reduce-motion='true'] .heatmap__cell {
 /* ---- UI font choice ------------------------------------------------------- */
 
 html[data-font='native'] {
-  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI",
+    "Sinhala Samadi", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 .titlebar__brand {
   display: inline-flex;
