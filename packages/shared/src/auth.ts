@@ -290,6 +290,8 @@ export type PairSpaceBridge = {
     remove(id: string): Promise<PaddockResult<null>>;
     upload(input: PaddockUploadInput): Promise<PaddockResult<{ url: string }>>;
     webPosts(): Promise<PaddockResult<PaddockWebPost[]>>;
+    team(): Promise<PaddockResult<PaddockTeamMember[]>>;
+    setRole(email: string, role: PaddockRole | "none"): Promise<PaddockResult<PaddockTeamMember>>;
   };
 };
 
@@ -297,10 +299,14 @@ export type PairSpaceBridge = {
    F1 Paddock blog (public.blogs in the website's Supabase project)
 ----------------------------------------------------------------------------- */
 
+/** Editors write drafts and submit them; admins review and publish. */
+export type PaddockRole = "admin" | "editor";
+
 export type PaddockStatus = {
   configured: boolean;
   signedIn: boolean;
   email: string | null;
+  role: PaddockRole | null;
   siteUrl: string;
 };
 
@@ -313,6 +319,9 @@ export type PaddockPost = {
   image: string | null;
   author: string | null;
   published: boolean;
+  author_id: string | null;
+  submitted_at: string | null;
+  review_note: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -326,6 +335,17 @@ export type PaddockInput = {
   image: string;
   author: string;
   published: boolean;
+  /** Editor action: mark the draft as waiting for an admin review. */
+  submitForReview?: boolean;
+  /** Admin action: clear the review flag and leave a note for the editor. */
+  sendBack?: boolean;
+  reviewNote?: string;
+};
+
+export type PaddockTeamMember = {
+  id: string;
+  email: string;
+  role: PaddockRole | "none";
 };
 
 export type PaddockUploadInput = {

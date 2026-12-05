@@ -17,7 +17,9 @@ import type {
   PaddockInput,
   PaddockPost,
   PaddockResult,
+  PaddockRole,
   PaddockStatus,
+  PaddockTeamMember,
   PaddockUploadInput,
   PaddockWebPost,
   UpdateState,
@@ -167,6 +169,12 @@ const bridge: PairSpaceBridge = {
       ipcRenderer.invoke("paddock:upload", input) as Promise<PaddockResult<{ url: string }>>,
     webPosts: () =>
       ipcRenderer.invoke("paddock:web-posts") as Promise<PaddockResult<PaddockWebPost[]>>,
+    team: () =>
+      ipcRenderer.invoke("paddock:team") as Promise<PaddockResult<PaddockTeamMember[]>>,
+    setRole: (email: string, role: PaddockRole | "none") =>
+      ipcRenderer.invoke("paddock:set-role", email, role) as Promise<
+        PaddockResult<PaddockTeamMember>
+      >,
   },
 };
 

@@ -3,7 +3,9 @@ import type {
   PaddockInput,
   PaddockPost,
   PaddockResult,
+  PaddockRole,
   PaddockStatus,
+  PaddockTeamMember,
   PaddockWebPost,
 } from "@pairspace/shared";
 
@@ -19,6 +21,8 @@ export function usePaddock() {
   const [posts, setPosts] = useState<PaddockPost[]>([]);
   const [webPosts, setWebPosts] = useState<PaddockWebPost[]>([]);
   const [webLoading, setWebLoading] = useState(false);
+  const [team, setTeam] = useState<PaddockTeamMember[]>([]);
+  const [teamLoading, setTeamLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -114,7 +118,7 @@ export function usePaddock() {
         const rest = current.filter((post) => post.id !== saved.id);
         return [saved, ...rest].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
       });
-      flash(saved.published ? "Published to the site." : "Draft saved.");
+      flash(saved.published ? "Published to the site." : saved.submitted_at ? "Submitted for review." : "Draft saved.");
       return saved;
     },
     [flash, handleFailure],
@@ -152,6 +156,41 @@ export function usePaddock() {
     [flash, handleFailure],
   );
 
+  const loadTeam = useCallback(async () => {
+    const api = bridge();
+    if (!api) return;
+    setTeamLoading(true);
+    const result = await api.team();
+    setTeamLoading(false);
+    if (handleFailure(result)) return;
+    if (result.ok) setTeam(result.data);
+  }, [handleFailure]);
+
+  const setRole = useCallback(
+    async (email: string, role: PaddockRole | "none") => {
+      const api = bridge();
+      if (!api) return false;
+      setError(null);
+      const result = await api.setRole(email, role);
+      if (handleFailure(result)) return false;
+      if (!result.ok) return false;
+      const member = result.data;
+      setTeam((current) => {
+        const rest = current.filter((item) => item.id !== member.id);
+        return member.role === "none" ? rest : [...rest, member];
+      });
+      flash(
+        role === "none"
+          ? "Blog access removed."
+          : role === "admin"
+            ? "Admin access granted."
+            : "Editor access granted.",
+      );
+      return true;
+    },
+    [flash, handleFailure],
+  );
+
   return {
     status,
     posts,
@@ -167,5 +206,9 @@ export function usePaddock() {
     save,
     remove,
     upload,
+    team,
+    teamLoading,
+    loadTeam,
+    setRole,
   };
 }

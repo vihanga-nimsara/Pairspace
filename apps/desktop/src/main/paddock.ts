@@ -5,7 +5,9 @@ import type {
   PaddockInput,
   PaddockPost,
   PaddockResult,
+  PaddockRole,
   PaddockStatus,
+  PaddockTeamMember,
   PaddockUploadInput,
   PaddockWebPost,
 } from "@pairspace/shared";
@@ -35,6 +37,8 @@ type Session = {
   refreshToken: string;
   expiresAt: number;
   email: string;
+  userId: string;
+  role: PaddockRole;
 };
 
 let session: Session | null = null;
@@ -64,8 +68,21 @@ async function loadSession() {
   try {
     if (!(await encryptionAvailable()) || !existsSync(sessionPath())) return;
     const decrypted = await safeStorage.decryptStringAsync(readFileSync(sessionPath()));
-    const parsed = JSON.parse(decrypted.result) as Session;
-    if (parsed?.accessToken && parsed?.refreshToken) session = parsed;
+    const parsed = JSON.parse(decrypted.result) as Partial<Session>;
+    if (parsed?.accessToken && parsed?.refreshToken) {
+      const claims = decodeClaims(parsed.accessToken);
+      session = {
+        accessToken: parsed.accessToken,
+        refreshToken: parsed.refreshToken,
+        expiresAt: parsed.expiresAt || claims.exp,
+        email: parsed.email ?? "",
+        userId: parsed.userId || claims.sub,
+        role:
+          parsed.role === "admin" || parsed.role === "editor"
+            ? parsed.role
+            : (claims.role ?? "editor"),
+      };
+    }
     if (decrypted.shouldReEncrypt) await persist();
   } catch (error) {
     console.warn("[paddock] could not read the saved session", error);
@@ -104,6 +121,7 @@ async function status(): Promise<PaddockStatus> {
     configured: CONFIGURED,
     signedIn: Boolean(session && CONFIGURED),
     email: session?.email ?? null,
+    role: session?.role ?? null,
     siteUrl: SITE_URL,
   };
 }
@@ -123,14 +141,27 @@ class PaddockError extends Error {
   }
 }
 
-function decodeExpiry(token: string): number {
+function decodeClaims(token: string): {
+  exp: number;
+  sub: string;
+  role: PaddockRole | null;
+} {
   try {
     const payload = token.split(".")[1];
-    if (!payload) return 0;
-    const json = JSON.parse(Buffer.from(payload, "base64url").toString());
-    return typeof json.exp === "number" ? json.exp : 0;
+    if (!payload) return { exp: 0, sub: "", role: null };
+    const json = JSON.parse(Buffer.from(payload, "base64url").toString()) as {
+      exp?: number;
+      sub?: string;
+      app_metadata?: { role?: string };
+    };
+    const role = json.app_metadata?.role;
+    return {
+      exp: typeof json.exp === "number" ? json.exp : 0,
+      sub: typeof json.sub === "string" ? json.sub : "",
+      role: role === "admin" || role === "editor" ? role : null,
+    };
   } catch {
-    return 0;
+    return { exp: 0, sub: "", role: null };
   }
 }
 
@@ -156,7 +187,11 @@ async function signIn(email: string, password: string): Promise<PaddockResult<Pa
     | {
         access_token?: string;
         refresh_token?: string;
-        user?: { email?: string; app_metadata?: { role?: string } };
+        user?: {
+          id?: string;
+          email?: string;
+          app_metadata?: { role?: string };
+        };
         error_description?: string;
         msg?: string;
       }
@@ -169,15 +204,22 @@ async function signIn(email: string, password: string): Promise<PaddockResult<Pa
     };
   }
 
-  if (data.user?.app_metadata?.role !== "admin") {
-    return { ok: false, error: "That account is not an admin of the F1 project." };
+  const claims = decodeClaims(data.access_token);
+  const role = data.user?.app_metadata?.role;
+  if (role !== "admin" && role !== "editor") {
+    return {
+      ok: false,
+      error: "That account is not a blog editor or admin of the F1 project.",
+    };
   }
 
   session = {
     accessToken: data.access_token,
     refreshToken: data.refresh_token,
-    expiresAt: decodeExpiry(data.access_token),
+    expiresAt: claims.exp,
     email: data.user?.email ?? email,
+    userId: data.user?.id ?? claims.sub,
+    role,
   };
   await persist();
   return { ok: true, data: await status() };
@@ -209,14 +251,23 @@ async function token(): Promise<string> {
   if (!response.ok || !data?.access_token || !data.refresh_token) {
     session = null;
     await persist();
-    throw new PaddockError("Your admin session expired. Sign in again.", 401);
+    throw new PaddockError("Your blog session expired. Sign in again.", 401);
+  }
+
+  const claims = decodeClaims(data.access_token);
+  if (!claims.role) {
+    session = null;
+    await persist();
+    throw new PaddockError("Your blog access was removed. Sign in again.", 401);
   }
 
   session = {
     ...session,
     accessToken: data.access_token,
     refreshToken: data.refresh_token,
-    expiresAt: decodeExpiry(data.access_token),
+    expiresAt: claims.exp,
+    userId: claims.sub || session.userId,
+    role: claims.role,
   };
   await persist();
   return session.accessToken;
@@ -238,7 +289,7 @@ async function throwSupabaseError(response: Response): Promise<never> {
     );
   }
   if (response.status === 401 || response.status === 403) {
-    throw new PaddockError("Your admin session expired or lacks permission. Sign in again.", 401);
+    throw new PaddockError("Your blog session expired or lacks permission. Sign in again.", 401);
   }
   if (body?.code === "23505") {
     throw new PaddockError("That URL slug is already used by another post.", 409);
@@ -280,7 +331,7 @@ function slugify(input: string): string {
     .slice(0, 80);
 }
 
-function normalise(input: PaddockInput) {
+function normalise(input: PaddockInput, role: PaddockRole) {
   const title = String(input?.title ?? "").trim();
   const content = String(input?.content ?? "").trim();
   if (!title) throw new PaddockError("A title is required.");
@@ -294,20 +345,44 @@ function normalise(input: PaddockInput) {
     throw new PaddockError("Keep the excerpt to 200 characters or fewer.");
   }
 
-  return {
+  const isAdmin = role === "admin";
+  const row: Record<string, unknown> = {
     title,
     slug,
     excerpt: excerpt || null,
     content,
     image: String(input?.image ?? "").trim() || null,
     author: String(input?.author ?? "").trim() || "F1 Paddock SL",
-    published: Boolean(input?.published),
+    // Editors always write drafts; the database rejects anything else.
+    published: isAdmin ? Boolean(input?.published) : false,
   };
+
+  if (isAdmin) {
+    if (input?.sendBack) {
+      row.submitted_at = null;
+      row.review_note = String(input?.reviewNote ?? "").trim() || null;
+    } else if (row.published) {
+      row.submitted_at = null;
+      row.review_note = null;
+    }
+  } else if (input?.submitForReview) {
+    row.submitted_at = new Date().toISOString();
+    row.review_note = null;
+  }
+
+  return row;
 }
 
 async function list(): Promise<PaddockResult<PaddockPost[]>> {
   try {
-    const posts = await rest<PaddockPost[]>("blogs?select=*&order=created_at.desc&limit=500");
+    await ensureLoaded();
+    const ownOnly =
+      session?.role === "editor" && session.userId
+        ? `&author_id=eq.${encodeURIComponent(session.userId)}`
+        : "";
+    const posts = await rest<PaddockPost[]>(
+      `blogs?select=*${ownOnly}&order=created_at.desc&limit=500`,
+    );
     return { ok: true, data: posts };
   } catch (error) {
     return fail(error);
@@ -316,7 +391,9 @@ async function list(): Promise<PaddockResult<PaddockPost[]>> {
 
 async function save(input: PaddockInput): Promise<PaddockResult<PaddockPost>> {
   try {
-    const row = normalise(input);
+    await ensureLoaded();
+    const role = session?.role ?? "editor";
+    const row = normalise(input, role);
     if (input?.id) {
       const rows = await rest<PaddockPost[]>(`blogs?id=eq.${encodeURIComponent(input.id)}`, {
         method: "PATCH",
@@ -333,6 +410,35 @@ async function save(input: PaddockInput): Promise<PaddockResult<PaddockPost>> {
       body: JSON.stringify(row),
     });
     return { ok: true, data: rows[0] };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+async function team(): Promise<PaddockResult<PaddockTeamMember[]>> {
+  try {
+    const rows = await rest<PaddockTeamMember[]>("rpc/list_blog_team", {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    return { ok: true, data: rows };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+async function setRole(
+  email: string,
+  role: PaddockRole | "none",
+): Promise<PaddockResult<PaddockTeamMember>> {
+  try {
+    const rows = await rest<PaddockTeamMember[]>("rpc/set_blog_role", {
+      method: "POST",
+      body: JSON.stringify({ p_email: email, p_role: role }),
+    });
+    const member = rows[0];
+    if (!member) throw new PaddockError("The role was not changed.", 400);
+    return { ok: true, data: member };
   } catch (error) {
     return fail(error);
   }
@@ -521,4 +627,9 @@ export function registerPaddockIpc() {
   ipcMain.handle("paddock:remove", (_event, id: unknown) => remove(String(id ?? "")));
   ipcMain.handle("paddock:upload", (_event, input: PaddockUploadInput) => upload(input));
   ipcMain.handle("paddock:web-posts", () => webPosts());
+  ipcMain.handle("paddock:team", () => team());
+  ipcMain.handle("paddock:set-role", (_event, email: unknown, role: unknown) => {
+    const value = role === "admin" || role === "editor" ? role : "none";
+    return setRole(String(email ?? "").trim(), value);
+  });
 }

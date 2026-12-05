@@ -218,6 +218,8 @@
 
 .blog__signout {
   margin-left: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
   padding: 0;
   border: 0;
   background: none;
@@ -1238,4 +1240,77 @@
 .blog__cover {
   border: 0;
   border-radius: var(--radius-lg);
+}
+
+/* ---- Roles and review ----------------------------------------------------- */
+
+.blog__dot--review {
+  background: var(--warning, #f5a623);
+}
+
+.blog__publish--locked {
+  gap: 8px;
+  color: var(--text-subdued);
+}
+.blog__publish--locked svg {
+  color: var(--text-faint);
+}
+
+.blog__review-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(245, 166, 35, 0.08);
+}
+.blog__review-note p {
+  margin: 0;
+  color: var(--text-subdued);
+}
+
+.blog-team {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.blog-team__add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.blog-team__add > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.blog-team__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.blog-team__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+.blog-team__who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.blog-team__email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text);
+}
+.blog-team__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
 }

@@ -1,6 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { PaddockInput, PaddockPost } from "@pairspace/shared";
-import { Badge, Button, Icon, IconButton, Input, Switch } from "@pairspace/ui";
+import type {
+  PaddockInput,
+  PaddockPost,
+  PaddockRole,
+  PaddockTeamMember,
+} from "@pairspace/shared";
+import {
+  Badge,
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  Icon,
+  IconButton,
+  Input,
+  Select,
+  Switch,
+} from "@pairspace/ui";
 import {
   isRichTextEmpty,
   richTextToPlain,
@@ -20,11 +36,14 @@ type Draft = {
   image: string;
   author: string;
   published: boolean;
+  author_id: string | null;
+  submitted_at: string | null;
+  review_note: string | null;
   created_at: string | null;
   updated_at: string | null;
 };
 
-type Filter = "all" | "published" | "draft";
+type Filter = "all" | "published" | "draft" | "review";
 
 function blankDraft(): Draft {
   return {
@@ -36,6 +55,9 @@ function blankDraft(): Draft {
     image: "",
     author: "F1 Paddock SL",
     published: false,
+    author_id: null,
+    submitted_at: null,
+    review_note: null,
     created_at: null,
     updated_at: null,
   };
@@ -51,6 +73,9 @@ function toDraft(post: PaddockPost): Draft {
     image: post.image ?? "",
     author: post.author ?? "F1 Paddock SL",
     published: post.published,
+    author_id: post.author_id,
+    submitted_at: post.submitted_at,
+    review_note: post.review_note,
     created_at: post.created_at,
     updated_at: post.updated_at,
   };
@@ -141,6 +166,7 @@ PADDOCK_SITE_URL=https://www.f1paddocksl.com`}</pre>
       paddock={paddock}
       siteUrl={status.siteUrl}
       email={status.email ?? ""}
+      role={status.role ?? "editor"}
     />
   );
 }
@@ -180,7 +206,7 @@ function PaddockLogin({
         </div>
 
         <p className="t-caption" style={{ margin: 0 }}>
-          Sign in with the admin account from the F1 Supabase project.
+          Sign in with an editor or admin account from the F1 Supabase project.
         </p>
 
         <label className="field">
@@ -222,11 +248,14 @@ function Studio({
   paddock,
   siteUrl,
   email,
+  role,
 }: {
   paddock: PaddockState;
   siteUrl: string;
   email: string;
+  role: PaddockRole;
 }) {
+  const admin = role === "admin";
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saved, setSaved] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -236,6 +265,10 @@ function Studio({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [teamOpen, setTeamOpen] = useState(false);
+  const [teamEmail, setTeamEmail] = useState("");
+  const [teamRole, setTeamRole] = useState<"editor" | "admin">("editor");
+  const [teamBusy, setTeamBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const dirty = Boolean(draft) && signature(draft) !== saved;
@@ -271,42 +304,57 @@ function Studio({
     setTimeout(() => document.getElementById("paddock-title")?.focus(), 30);
   }, [confirmDiscard]);
 
-  const save = useCallback(async () => {
-    if (!draft || saving) return;
-    const title = draft.title.trim();
-    const content = sanitizeRichText(draft.content);
-    if (!title) {
-      document.getElementById("paddock-title")?.focus();
-      return;
-    }
-    if (!content) {
-      document.getElementById("paddock-body")?.focus();
-      return;
-    }
+  const save = useCallback(
+    async (mode: "draft" | "submit" | "publish" | "sendback" = "draft", note?: string) => {
+      if (!draft || saving) return;
+      const title = draft.title.trim();
+      const content = sanitizeRichText(draft.content);
+      if (!title) {
+        document.getElementById("paddock-title")?.focus();
+        return;
+      }
+      if (!content) {
+        document.getElementById("paddock-body")?.focus();
+        return;
+      }
 
-    const input: PaddockInput = {
-      id: draft.id,
-      title,
-      slug: draft.slug.trim() || slugify(title),
-      excerpt: draft.excerpt.trim(),
-      content,
-      image: draft.image.trim(),
-      author: draft.author.trim() || "F1 Paddock SL",
-      published: draft.published,
-    };
+      const published = admin
+        ? mode === "publish"
+          ? true
+          : mode === "sendback"
+            ? false
+            : draft.published
+        : false;
 
-    setSaving(true);
-    const result = await paddock.save(input);
-    setSaving(false);
-    if (!result) return;
+      const input: PaddockInput = {
+        id: draft.id,
+        title,
+        slug: draft.slug.trim() || slugify(title),
+        excerpt: draft.excerpt.trim(),
+        content,
+        image: draft.image.trim(),
+        author: draft.author.trim() || "F1 Paddock SL",
+        published,
+        submitForReview: mode === "submit",
+        sendBack: mode === "sendback",
+        reviewNote: note ?? draft.review_note ?? "",
+      };
 
-    const next = toDraft(result);
-    setDraft(next);
-    setSaved(signature(next));
-  }, [draft, paddock, saving]);
+      setSaving(true);
+      const result = await paddock.save(input);
+      setSaving(false);
+      if (!result) return;
+
+      const next = toDraft(result);
+      setDraft(next);
+      setSaved(signature(next));
+    },
+    [admin, draft, paddock, saving],
+  );
 
   const remove = useCallback(async () => {
     if (!draft?.id || deleting) return;
+    if (!admin && draft.published) return;
     if (!window.confirm(`Delete “${draft.title || "Untitled"}”? This cannot be undone.`)) return;
     setDeleting(true);
     const ok = await paddock.remove(draft.id);
@@ -314,7 +362,17 @@ function Studio({
     if (!ok) return;
     setDraft(null);
     setSaved("");
-  }, [deleting, draft?.id, draft?.title, paddock]);
+  }, [admin, deleting, draft?.id, draft?.published, draft?.title, paddock]);
+
+  const sendBack = useCallback(async () => {
+    if (!draft) return;
+    const note = window.prompt(
+      "Optional note for the editor. They will see this when they open the post.",
+      draft.review_note ?? "",
+    );
+    if (note === null) return;
+    await save("sendback", note);
+  }, [draft, save]);
 
   const onUpload = useCallback(
     async (file: File | undefined) => {
@@ -333,18 +391,32 @@ function Studio({
       if (!(event.ctrlKey || event.metaKey)) return;
       if (event.key.toLowerCase() === "s") {
         event.preventDefault();
-        void save();
+        void save("draft");
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [save]);
 
+  useEffect(() => {
+    if (!admin || !teamOpen) return;
+    void paddock.loadTeam();
+  }, [admin, teamOpen, paddock.loadTeam]);
+
+  async function addTeamMember() {
+    if (!teamEmail.trim() || teamBusy) return;
+    setTeamBusy(true);
+    const ok = await paddock.setRole(teamEmail.trim(), teamRole);
+    setTeamBusy(false);
+    if (ok) setTeamEmail("");
+  }
+
   const counts = useMemo(
     () => ({
       all: paddock.posts.length,
       published: paddock.posts.filter((post) => post.published).length,
       draft: paddock.posts.filter((post) => !post.published).length,
+      review: paddock.posts.filter((post) => !post.published && post.submitted_at).length,
     }),
     [paddock.posts],
   );
@@ -354,6 +426,7 @@ function Studio({
     return paddock.posts.filter((post) => {
       if (filter === "published" && !post.published) return false;
       if (filter === "draft" && post.published) return false;
+      if (filter === "review" && (post.published || !post.submitted_at)) return false;
       if (!needle) return true;
       return (
         post.title.toLowerCase().includes(needle) ||
@@ -373,6 +446,7 @@ function Studio({
       total: paddock.posts.length,
       published,
       drafts: paddock.posts.length - published,
+      review: paddock.posts.filter((post) => !post.published && post.submitted_at).length,
       words: paddock.posts.reduce((sum, post) => sum + words(post.content), 0),
       lastUpdated: paddock.posts.reduce(
         (latest, post) => (post.updated_at > latest ? post.updated_at : latest),
@@ -392,9 +466,22 @@ function Studio({
 
         <Badge tone={siteStats.drafts ? "warning" : "neutral"} className="badge--dot">
           {siteStats.published} live · {siteStats.drafts} drafts
+          {admin && siteStats.review ? ` · ${siteStats.review} to review` : ""}
         </Badge>
 
+        <Badge tone={admin ? "live" : "neutral"}>{admin ? "Admin" : "Editor"}</Badge>
+
         <div className="topbar__actions">
+          {admin ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              leading={<Icon name="users" size={14} />}
+              onClick={() => setTeamOpen(true)}
+            >
+              Team
+            </Button>
+          ) : null}
           <IconButton label="Reload posts" size="sm" onClick={() => void paddock.refresh()}>
             <Icon name="refresh" size={15} />
           </IconButton>
@@ -477,6 +564,18 @@ function Studio({
               <span className="blog__filter-count">{count}</span>
             </button>
           ))}
+          {admin ? (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === "review"}
+              className="blog__filter blog__filter--review"
+              onClick={() => setFilter("review")}
+            >
+              Review
+              <span className="blog__filter-count">{counts.review}</span>
+            </button>
+          ) : null}
         </div>
 
         <div className="blog__list">
@@ -494,6 +593,7 @@ function Studio({
           ) : (
             filtered.map((post) => {
               const active = draft?.id === post.id;
+              const label = post.published ? "Published" : post.submitted_at ? "In review" : "Draft";
               return (
                 <button
                   key={post.id}
@@ -506,8 +606,10 @@ function Studio({
                   <span className="blog__item-text">
                     <span className="blog__item-title">{post.title || "Untitled"}</span>
                     <span className="blog__item-meta">
-                      <span className={`blog__dot${post.published ? " blog__dot--live" : ""}`} />
-                      {post.published ? "Published" : "Draft"} · {formatDate(post.created_at)}
+                      <span
+                        className={`blog__dot${post.published ? " blog__dot--live" : post.submitted_at ? " blog__dot--review" : ""}`}
+                      />
+                      {label} · {formatDate(post.created_at)}
                     </span>
                   </span>
                 </button>
@@ -538,7 +640,7 @@ function Studio({
           {dirty ? <Badge tone="warning">Unsaved</Badge> : null}
           {paddock.notice ? <span className="blog__notice">{paddock.notice}</span> : null}
           <div className="blog__bar-actions">
-            {draft?.id ? (
+            {draft?.id && (admin || !draft.published) ? (
               <IconButton
                 label="Delete post"
                 size="sm"
@@ -548,15 +650,62 @@ function Studio({
                 <Icon name="trash" size={14} />
               </IconButton>
             ) : null}
-            <Button
-              size="sm"
-              loading={saving}
-              disabled={!draft || (!dirty && Boolean(draft?.id))}
-              leading={<Icon name="check" size={13} />}
-              onClick={() => void save()}
-            >
-              {draft?.id ? "Save changes" : "Save post"}
-            </Button>
+
+            {admin ? (
+              draft?.submitted_at && !draft.published ? (
+                <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() => void sendBack()}
+                  >
+                    Send back
+                  </Button>
+                  <Button
+                    size="sm"
+                    loading={saving}
+                    leading={<Icon name="check" size={13} />}
+                    onClick={() => void save("publish")}
+                  >
+                    Approve &amp; publish
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  size="sm"
+                  loading={saving}
+                  disabled={!draft || (!dirty && Boolean(draft?.id))}
+                  leading={<Icon name="check" size={13} />}
+                  onClick={() => void save("draft")}
+                >
+                  {draft?.id ? "Save changes" : "Save post"}
+                </Button>
+              )
+            ) : draft?.published ? (
+              <Badge tone="live">Live · managed by an admin</Badge>
+            ) : (
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={saving}
+                  disabled={!draft || (!dirty && Boolean(draft?.id))}
+                  onClick={() => void save("draft")}
+                >
+                  Save draft
+                </Button>
+                <Button
+                  size="sm"
+                  loading={saving}
+                  disabled={!draft || !draft.title.trim()}
+                  leading={<Icon name="send" size={13} />}
+                  onClick={() => void save("submit")}
+                >
+                  {draft?.submitted_at ? "Resubmit" : "Submit for review"}
+                </Button>
+              </>
+            )}
           </div>
         </header>
         ) : null}
@@ -670,17 +819,43 @@ function Studio({
                 </span>
               </div>
 
-              <div className="blog__publish">
-                <Switch
-                  checked={draft.published}
-                  onChange={(next) => patch({ published: next })}
-                  label="Published"
-                />
-                <span className="t-sm">Published (visible on the website)</span>
-                <Badge tone={draft.published ? "live" : "neutral"} className="blog__publish-badge">
-                  {draft.published ? "Live" : "Draft"}
-                </Badge>
-              </div>
+              {admin ? (
+                <div className="blog__publish">
+                  <Switch
+                    checked={draft.published}
+                    onChange={(next) => patch({ published: next })}
+                    label="Published"
+                  />
+                  <span className="t-sm">Published (visible on the website)</span>
+                  <Badge tone={draft.published ? "live" : "neutral"} className="blog__publish-badge">
+                    {draft.published ? "Live" : "Draft"}
+                  </Badge>
+                </div>
+              ) : (
+                <div className="blog__publish blog__publish--locked">
+                  <Icon name="clock" size={14} />
+                  <span className="t-sm">
+                    {draft.published
+                      ? "This post is live. Ask an admin to unpublish it before making changes."
+                      : draft.submitted_at
+                        ? "Waiting for an admin to review and publish this post."
+                        : "Save a draft, then submit it for an admin to review."}
+                  </span>
+                  <Badge
+                    tone={draft.published ? "live" : draft.submitted_at ? "warning" : "neutral"}
+                    className="blog__publish-badge"
+                  >
+                    {draft.published ? "Live" : draft.submitted_at ? "In review" : "Draft"}
+                  </Badge>
+                </div>
+              )}
+
+              {draft.review_note ? (
+                <div className="blog__review-note">
+                  <span className="field__label">Note from the reviewer</span>
+                  <p className="t-sm">{draft.review_note}</p>
+                </div>
+              ) : null}
             </div>
           ) : view === "overview" ? (
             <div className="blog-home">
@@ -688,7 +863,9 @@ function Studio({
                 <div>
                   <h1 className="blog-home__title">Paddock posts</h1>
                   <p className="blog-home__sub">
-                    Everything published here goes live on {host} right away.
+                    {admin
+                      ? `Everything published here goes live on ${host} right away.`
+                      : `Write and save drafts here. An admin reviews them before they go live on ${host}.`}
                   </p>
                 </div>
                 <Button size="sm" leading={<Icon name="plus" size={13} />} onClick={newPost}>
@@ -778,8 +955,9 @@ function Studio({
               </div>
 
               <p className="t-caption" style={{ margin: 0 }}>
-                Drafts stay private. Publishing flips a post live on the website immediately, with no
-                redeploy.
+                {admin
+                  ? "Drafts stay private. Publishing flips a post live on the website immediately, with no redeploy."
+                  : "Your drafts are private. Submit a post for review when it is ready; an admin publishes it to the website."}
               </p>
             </div>
           ) : (
@@ -878,6 +1056,114 @@ function Studio({
         </div>
       </aside>
       </div>
+
+      <Dialog open={teamOpen} onOpenChange={setTeamOpen}>
+        <DialogContent
+          size="lg"
+          title="Blog team"
+          description="Editors write drafts and submit them for review. Admins edit any post and publish to the website."
+          footer={
+            <>
+              <span className="t-caption" style={{ marginRight: "auto" }}>
+                Role changes apply on the member&apos;s next sign-in.
+              </span>
+              <DialogClose asChild>
+                <Button variant="secondary" size="sm">Done</Button>
+              </DialogClose>
+            </>
+          }
+        >
+          <div className="blog-team">
+            <div className="blog-team__add">
+              <Input
+                aria-label="Teammate email"
+                placeholder="teammate@example.com"
+                value={teamEmail}
+                onChange={(event) => setTeamEmail(event.target.value)}
+              />
+              <Select
+                ariaLabel="Role"
+                value={teamRole}
+                onChange={(value) => setTeamRole(value === "admin" ? "admin" : "editor")}
+                options={[
+                  { value: "editor", label: "Editor" },
+                  { value: "admin", label: "Admin" },
+                ]}
+              />
+              <Button
+                size="sm"
+                loading={teamBusy}
+                disabled={!teamEmail.trim()}
+                onClick={() => void addTeamMember()}
+              >
+                Add
+              </Button>
+            </div>
+
+            <p className="t-caption" style={{ margin: 0 }}>
+              The account must already exist in the F1 Supabase project. Members sign in
+              to the studio with their own email and password.
+            </p>
+
+            {paddock.error ? <p className="blog-connect__error">{paddock.error}</p> : null}
+
+            <div className="blog-team__list">
+              {paddock.teamLoading ? (
+                <p className="t-caption">Loading the team…</p>
+              ) : paddock.team.length ? (
+                paddock.team.map((member: PaddockTeamMember) => {
+                  const self = member.email.toLowerCase() === email.toLowerCase();
+                  return (
+                    <div key={member.id} className="blog-team__row">
+                      <div className="blog-team__who">
+                        <span className="blog-team__email">{member.email}</span>
+                        <Badge tone={member.role === "admin" ? "live" : "neutral"}>
+                          {member.role === "admin" ? "Admin" : "Editor"}
+                        </Badge>
+                      </div>
+                      {self ? (
+                        <span className="t-caption">You</span>
+                      ) : (
+                        <div className="blog-team__actions">
+                          {member.role !== "editor" ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => void paddock.setRole(member.email, "editor")}
+                            >
+                              Make editor
+                            </Button>
+                          ) : null}
+                          {member.role !== "admin" ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => void paddock.setRole(member.email, "admin")}
+                            >
+                              Make admin
+                            </Button>
+                          ) : null}
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => void paddock.setRole(member.email, "none")}
+                          >
+                            Remove
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="t-caption" style={{ margin: 0 }}>
+                  No editors or admins yet.
+                </p>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
