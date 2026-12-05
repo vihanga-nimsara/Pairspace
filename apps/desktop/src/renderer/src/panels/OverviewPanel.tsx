@@ -1,142 +1,161 @@
-import { Fragment, useMemo } from "react";
-import { motion } from "motion/react";
+import { useMemo } from "react";
 import { Icon } from "@pairspace/ui";
-import { KineticMarquee } from "../components/KineticMarquee";
-import { dueLabel, formatMeeting, timeAgo } from "../lib/hub";
+import {
+  KineticTestimonials,
+  type KineticTestimonial,
+} from "../components/KineticTestimonials";
+import { dueLabel, formatMeeting, resolveMember, timeAgo } from "../lib/hub";
 import type { GithubActivityState } from "../lib/use-github-activity";
 import type { Hub } from "../lib/use-hub";
 
-const HERO_WORDS = "Your project, in motion".split(" ");
-
 /**
- * The Home view: a frosted project wall built from the workspace's real activity.
- * No AI provider is involved; each card is a summary of a task, commit, issue or meeting.
+ * The Home view: a kinetic wall of project voices.
+ *
+ * Each card is a real summary of a teammate, task, commit, meeting or file —
+ * no AI provider and no placeholder testimonials.
  */
 export function OverviewPanel({ hub, github }: { hub: Hub; github: GithubActivityState }) {
-  const messages = useMemo(() => {
+  const testimonials = useMemo<KineticTestimonial[]>(() => {
+    const items: KineticTestimonial[] = [];
+
+    for (const member of hub.workspace.members) {
+      const message = [...hub.messages]
+        .reverse()
+        .find((item) => item.authorId === member.id && !item.system);
+      const task = hub.tasks.find(
+        (item) => item.assignee === member.name && item.column !== "done"
+      );
+
+      items.push({
+        name: member.name,
+        handle: member.role || "Team member",
+        review:
+          message?.text?.trim() ||
+          (task
+            ? `Currently working on “${task.title}”.`
+            : "No updates yet — say hello in the project chat."),
+        avatar: member.avatarUrl,
+        initials: member.initials,
+        hue: member.hue,
+      });
+    }
+
     const done = hub.tasks.filter((task) => task.column === "done").length;
-    const open = hub.tasks
-      .filter((task) => task.column !== "done")
-      .slice()
-      .sort((a, b) => a.due.localeCompare(b.due));
-    const lines: string[] = [];
+    const total = hub.tasks.length;
+    items.push({
+      name: "Project board",
+      handle: "Sprint status",
+      review: total
+        ? `${done} of ${total} tasks complete. ${total - done} still moving across the board.`
+        : "No tasks yet — add the first one from the board.",
+      initials: "PB",
+      hue: "#3b5cf6",
+    });
 
-    lines.push(`Project\n${hub.workspace.name}\n${done}/${hub.tasks.length} tasks done`);
+    const columnLabel = (column: string) =>
+      column === "progress" ? "In progress" : column === "review" ? "In review" : "To do";
 
-    if (open[0]) {
-      lines.push(`Next up\n${open[0].title}\n${dueLabel(open[0].due)}`);
-    } else {
-      lines.push("Next up\nNothing open\nAdd a task from the board");
+    for (const task of hub.tasks.filter((item) => item.column !== "done")) {
+      const member = resolveMember(hub.workspace.members, task.assignee);
+      items.push({
+        name: task.title,
+        handle: `${columnLabel(task.column)} · ${dueLabel(task.due)}`,
+        review:
+          task.description?.trim() ||
+          `${task.assignee} is on it. ${task.priority === "high" ? "High" : task.priority === "med" ? "Medium" : "Low"} priority, size ${task.size}.`,
+        avatar: member?.avatarUrl,
+        initials: member?.initials ?? task.assignee.slice(0, 2).toUpperCase(),
+        hue: member?.hue ?? "#3b5cf6",
+      });
+    }
+
+    for (const message of hub.messages.slice(-6).reverse()) {
+      const member = resolveMember(hub.workspace.members, message.authorId);
+      items.push({
+        name: member?.name ?? "Teammate",
+        handle: "Project feed",
+        review: message.text,
+        avatar: member?.avatarUrl,
+        initials: member?.initials ?? "TM",
+        hue: member?.hue ?? "#8b5cf6",
+      });
+    }
+
+    for (const file of hub.files.slice(0, 7)) {
+      items.push({
+        name: file.name,
+        handle: `${file.folder} · ${file.size}`,
+        review: `Updated by ${file.owner} · ${file.versions.length} version${file.versions.length === 1 ? "" : "s"} · ${file.comments} comment${file.comments === 1 ? "" : "s"}.`,
+        initials: "FL",
+        hue: "#10b981",
+      });
     }
 
     const commit = github.data?.commits[0];
-    if (commit) {
-      lines.push(`GitHub\n${commit.message}\n${commit.repo} · ${timeAgo(commit.date)}`);
-    } else {
-      lines.push("GitHub\nConnect your account\nContributions → Connect GitHub");
-    }
-
-    const issue = github.data?.issues[0];
-    if (issue) {
-      lines.push(`Open issue\n#${issue.number} ${issue.title}\n${issue.repo} · ${timeAgo(issue.updatedAt)}`);
-    } else {
-      lines.push(`Repositories\n${github.data?.repos.length ?? 0} connected\nSee them in the sidebar`);
-    }
+    items.push({
+      name: "GitHub",
+      handle: commit ? commit.repo : "Code activity",
+      review: commit
+        ? `${commit.message} · ${timeAgo(commit.date)}`
+        : "Connect GitHub in Contributions to bring commits and issues into the overview.",
+      initials: "GH",
+      hue: "#24292f",
+    });
 
     const meeting = hub.meetings
       .filter((item) => new Date(item.when).getTime() >= Date.now() - 86_400_000)
       .slice()
       .sort((a, b) => a.when.localeCompare(b.when))[0];
+
     if (meeting) {
       const when = formatMeeting(meeting.when);
-      lines.push(`Meeting\n${meeting.title}\n${when.weekday} ${when.month} ${when.day} · ${when.time}`);
+      items.push({
+        name: meeting.title,
+        handle: "Next meeting",
+        review: `${when.weekday} ${when.month} ${when.day} at ${when.time}. ${meeting.notes}`.trim(),
+        initials: "MT",
+        hue: "#f59e0b",
+      });
     } else {
-      lines.push("Meeting\nNo meeting scheduled\nPlan one in Meetings");
+      items.push({
+        name: "Meetings",
+        handle: "Team calendar",
+        review:
+          "No meeting scheduled. Plan one in Meetings so everyone has the same deadline.",
+        initials: "MT",
+        hue: "#f59e0b",
+      });
     }
 
-    const last = hub.messages[hub.messages.length - 1];
-    if (last) {
-      lines.push(`Feed\n${last.text}\n${last.at}`);
-    } else {
-      lines.push("Feed\nQuiet in the group chat\nStart the conversation");
+    const file = hub.files[0];
+    if (!file) {
+      items.push({
+        name: "Files",
+        handle: "Shared drive",
+        review: "Share the first document, design or link in Files.",
+        initials: "FL",
+        hue: "#10b981",
+      });
     }
 
-    return lines.slice(0, 6);
-  }, [hub.workspace.name, hub.tasks, hub.meetings, hub.messages, github.data]);
-
-  const cards = useMemo(() => {
-    const base = messages.map((line) => {
-      const [label, title, detail] = line.split("\n");
-      return { label, title, detail };
-    });
-
-    const open = hub.tasks
-      .filter((task) => task.column !== "done")
-      .slice()
-      .sort((a, b) => a.due.localeCompare(b.due));
-
-    const taskCards = open.slice(1).map((task) => ({
-      label:
-        task.column === "progress"
-          ? "In progress"
-          : task.column === "review"
-            ? "In review"
-            : "Task",
-      title: task.title,
-      detail: `${task.assignee} · ${dueLabel(task.due)}`,
-    }));
-
-    const feedCards = hub.messages
-      .slice(-6, -1)
-      .reverse()
-      .map((message) => ({ label: "Feed", title: message.text, detail: message.at }));
-
-    const fileCards = hub.files.slice(0, 8).map((file) => ({
-      label: "File",
-      title: file.name,
-      detail: `${file.folder} · ${file.size}`,
-    }));
-
-    return [...base, ...taskCards, ...feedCards, ...fileCards].slice(0, 28);
-  }, [messages, hub.tasks, hub.messages, hub.files]);
+    return items.slice(0, 32);
+  }, [
+    hub.workspace.members,
+    hub.messages,
+    hub.tasks,
+    hub.meetings,
+    hub.files,
+    github.data,
+  ]);
 
   return (
     <div className="overview" data-smoke="overview">
-      <header className="overview__hero">
-        <h1 className="overview__title">
-          {HERO_WORDS.map((word, index) => (
-            <Fragment key={`${word}-${index}`}>
-              <motion.span
-                className="overview__word"
-                initial={{ opacity: 0, filter: "blur(7px)", y: 14 }}
-                whileInView={{ opacity: 1, filter: "blur(0px)", y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.42, delay: index * 0.07, ease: "easeOut" }}
-              >
-                {word}
-              </motion.span>
-              {index < HERO_WORDS.length - 1 ? " " : null}
-            </Fragment>
-          ))}
-        </h1>
-        <motion.p
-          className="overview__sub"
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.5, delay: 0.38 }}
-        >
-          Live tasks, GitHub commits, meetings and the group feed — stacked and always moving.
-        </motion.p>
-      </header>
-
       <div className="overview__wall">
-        <KineticMarquee items={cards} />
+        <KineticTestimonials testimonials={testimonials} speed={1} />
       </div>
-
       <div className="overview__hint">
-        <Icon name="grid" size={12} />
-        Project wall · live task, commit and meeting summaries
+        <Icon name="message" size={12} />
+        Project voices · live updates from the board, GitHub, meetings and files
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 {
   "name": "@pairspace/desktop",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "private": true,
   "description": "PairSpace desktop - group project hub",
   "main": "./out/main/index.js",
@@ -20,7 +20,6 @@
     "@pairspace/ui": "*",
     "@supabase/supabase-js": "^2.119.2",
     "electron-updater": "^6.8.11",
-    "motion": "^15.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

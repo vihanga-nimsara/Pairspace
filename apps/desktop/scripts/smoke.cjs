@@ -307,7 +307,7 @@ app.whenReady().then(async () => {
     const homeClicked = await click('[data-smoke="home"]');
     await wait(700);
     const overviewOpen = await exec(`!!document.querySelector('[data-smoke="overview"]')`);
-    const overviewCards = await exec(`document.querySelectorAll('[data-smoke="overview"] .kinetic-card').length`);
+    const overviewCards = await exec(`document.querySelectorAll('[data-smoke="overview"] .kt-card').length`);
     const homeFromSettings = await exec(`!document.querySelector(".settings-screen") && !!document.querySelector('[data-smoke="overview"]')`);
 
     chrome = { toggleClicked, collapsed, tooltipHovered, tooltipShown, searchHidden, titlebarToggleClicked, expandedAgain, joinClicked, joinOpen, accountClicked, settingsClicked, settingsOpen, scaleControl, fontControl, fontNative, profileOpened, profilePage, backClicked, settingsClosed, homeClicked, overviewOpen, overviewCards, homeFromSettings };
