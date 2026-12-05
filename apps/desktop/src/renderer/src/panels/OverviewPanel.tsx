@@ -1,10 +1,12 @@
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
+import { motion } from "motion/react";
 import { Icon } from "@pairspace/ui";
-import { AssistantWall } from "../components/AssistantWall";
-import wordmark from "../assets/wordmark.png";
+import { KineticMarquee } from "../components/KineticMarquee";
 import { dueLabel, formatMeeting, timeAgo } from "../lib/hub";
 import type { GithubActivityState } from "../lib/use-github-activity";
 import type { Hub } from "../lib/use-hub";
+
+const HERO_WORDS = "Your project, in motion".split(" ");
 
 /**
  * The Home view: a frosted project wall built from the workspace's real activity.
@@ -62,35 +64,76 @@ export function OverviewPanel({ hub, github }: { hub: Hub; github: GithubActivit
     return lines.slice(0, 6);
   }, [hub.workspace.name, hub.tasks, hub.meetings, hub.messages, github.data]);
 
+  const cards = useMemo(() => {
+    const base = messages.map((line) => {
+      const [label, title, detail] = line.split("\n");
+      return { label, title, detail };
+    });
+
+    const open = hub.tasks
+      .filter((task) => task.column !== "done")
+      .slice()
+      .sort((a, b) => a.due.localeCompare(b.due));
+
+    const taskCards = open.slice(1).map((task) => ({
+      label:
+        task.column === "progress"
+          ? "In progress"
+          : task.column === "review"
+            ? "In review"
+            : "Task",
+      title: task.title,
+      detail: `${task.assignee} · ${dueLabel(task.due)}`,
+    }));
+
+    const feedCards = hub.messages
+      .slice(-6, -1)
+      .reverse()
+      .map((message) => ({ label: "Feed", title: message.text, detail: message.at }));
+
+    const fileCards = hub.files.slice(0, 8).map((file) => ({
+      label: "File",
+      title: file.name,
+      detail: `${file.folder} · ${file.size}`,
+    }));
+
+    return [...base, ...taskCards, ...feedCards, ...fileCards].slice(0, 28);
+  }, [messages, hub.tasks, hub.messages, hub.files]);
+
   return (
     <div className="overview" data-smoke="overview">
+      <header className="overview__hero">
+        <h1 className="overview__title">
+          {HERO_WORDS.map((word, index) => (
+            <Fragment key={`${word}-${index}`}>
+              <motion.span
+                className="overview__word"
+                initial={{ opacity: 0, filter: "blur(7px)", y: 14 }}
+                whileInView={{ opacity: 1, filter: "blur(0px)", y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.42, delay: index * 0.07, ease: "easeOut" }}
+              >
+                {word}
+              </motion.span>
+              {index < HERO_WORDS.length - 1 ? " " : null}
+            </Fragment>
+          ))}
+        </h1>
+        <motion.p
+          className="overview__sub"
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5, delay: 0.38 }}
+        >
+          Live tasks, GitHub commits, meetings and the group feed — stacked and always moving.
+        </motion.p>
+      </header>
+
       <div className="overview__wall">
-        <AssistantWall
-          messages={messages}
-          placeholder="Hover a card to read it · click to bring it forward"
-          interval={9}
-          speed={1}
-          background="#000000"
-          glow="#ffffff"
-          haze="#a3a3ab"
-          glass="#5c5c64"
-          cardColors={[
-            "#ff3b30",
-            "#ff2d55",
-            "#af52de",
-            "#5856d6",
-            "#007aff",
-            "#00a3a3",
-            "#34c759",
-            "#ff9500",
-          ]}
-          backdrop="radial-gradient(circle 780px at 82% -6%, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 62%), radial-gradient(circle 620px at 8% 112%, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 70%), linear-gradient(180deg, #0b0b0d 0%, #050506 55%, #000000 100%)"
-          accent="#101014"
-          text="#f5f5f7"
-          font="var(--font-ui)"
-          badgeImage={wordmark}
-        />
+        <KineticMarquee items={cards} />
       </div>
+
       <div className="overview__hint">
         <Icon name="grid" size={12} />
         Project wall · live task, commit and meeting summaries
