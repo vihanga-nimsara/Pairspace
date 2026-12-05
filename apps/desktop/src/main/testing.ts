@@ -2,4 +2,5 @@
 // without booting the production BrowserWindow.
 export { getAuthState, initAuth } from "./auth";
 export { registerAuthIpc, registerWindowIpc } from "./ipc";
+export { registerPaddockIpc } from "./paddock";
 export { registerUpdater } from "./updater";

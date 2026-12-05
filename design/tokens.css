@@ -5337,3 +5337,146 @@ html[data-reduce-motion="true"] .slider__thumb {
 .sidebar__footer .row:hover {
   background: rgba(255, 255, 255, 0.1);
 }
+
+/* =============================================================================
+   FLAT SURFACE PASS
+   A quieter shell: no horizontal rules between regions, spacing instead of
+   dividers, and a shen-style flat sidebar on the canvas.
+============================================================================= */
+
+:root {
+  --sidebar-width: 236px;
+  --sidebar-inset-start: 8px;
+  --sidebar-inset-end: 2px;
+}
+
+/* Title bar + tabs: one continuous canvas, no rules. */
+.titlebar {
+  border-bottom: 0;
+  background: transparent;
+}
+.tabs {
+  height: 42px;
+  flex-basis: 42px;
+  padding: 6px 8px;
+  border-bottom: 0;
+}
+.tab {
+  border: 0;
+  transition: color 80ms var(--ease-standard),
+    background-color 80ms var(--ease-standard);
+}
+.tab[aria-selected="true"],
+.tab[aria-selected='true'] {
+  background: var(--surface-raised);
+  border-color: transparent;
+  border-bottom-color: transparent;
+  box-shadow: none;
+}
+
+/* Sidebar: flat on the canvas, 236px, tighter rows. */
+.sidebar {
+  padding: 4px 2px 8px 8px;
+}
+.sidebar__head {
+  height: 30px;
+  padding: 0 6px;
+}
+.sidebar__nav {
+  gap: 1px;
+  padding: 4px 0 6px;
+}
+.sidebar__section {
+  height: 24px;
+  margin-top: 12px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-disabled);
+}
+.row {
+  height: 30px;
+  border-radius: 7px;
+}
+.row--tall {
+  height: 44px;
+  padding: 4px 8px;
+}
+.sidebar__footer {
+  border-top: 0;
+  padding-top: 8px;
+  background: transparent;
+}
+.sidebar__footer-strands {
+  display: none;
+}
+.sidebar__repos {
+  border-top: 0;
+  margin-top: 2px;
+  padding-top: 0;
+}
+
+/* Lists: hover bands only, no separators. */
+.file-row + .file-row {
+  box-shadow: none;
+}
+.file-list {
+  background: transparent;
+}
+.file-row {
+  border-radius: var(--radius-md);
+}
+.setting,
+.settings-list .setting {
+  border-bottom: 0;
+  padding: 10px 0;
+}
+.settings-list {
+  box-shadow: none;
+  background: transparent;
+  padding-inline: 0;
+}
+.notification {
+  border-bottom: 0;
+  border-radius: var(--radius-md);
+  padding: 9px 8px;
+}
+.notification:hover {
+  background: var(--surface-hover);
+}
+.mail-from {
+  border-bottom: 0;
+}
+.dm__rail {
+  border-right: 0;
+}
+.dm__head {
+  border-bottom: 0;
+}
+.version {
+  border-bottom: 0;
+}
+.gantt__head {
+  border-bottom: 0;
+}
+.composer {
+  border-top: 0;
+}
+.comments {
+  border-top: 0;
+}
+.meeting__notes-block,
+.deadline-card__risk,
+.risk-row {
+  border-top: 0;
+}
+
+/* A little air where the rules used to be. */
+.panel-head {
+  padding-bottom: 4px;
+}
+.section + .section {
+  margin-top: 20px;
+}

@@ -125,10 +125,10 @@ app.whenReady().then(async () => {
   let overlays = { skipped: true };
   let panels = { skipped: true };
   if (shell) {
-    await click('[data-smoke="tab-board"]');
+    await click('[data-smoke="view-board"]');
     await wait(250);
     const hubUi = await exec(`({
-      tabs: document.querySelectorAll("[data-smoke^='tab-']").length,
+      tabs: document.querySelectorAll("[data-smoke^='view-']").length,
       columns: document.querySelectorAll(".column").length,
       tasks: document.querySelectorAll(".task").length,
       workspaces: document.querySelectorAll("[data-smoke^='workspace-']").length,
@@ -140,31 +140,31 @@ app.whenReady().then(async () => {
     await escape();
     const taskDialogClosed = await exec(`!document.querySelector('[role="dialog"]')`);
 
-    await click('[data-smoke="tab-files"]');
+    await click('[data-smoke="view-files"]');
     const fileRows = await exec(`document.querySelectorAll(".file-row").length`);
     const iconColors = await exec(`(() => {
       const chip = document.querySelector(".folder-bar .chip svg");
-      const tab = document.querySelector("[data-smoke='tab-files'] svg");
+      const tab = document.querySelector("[data-smoke='view-files'] svg");
       return {
         chip: chip ? getComputedStyle(chip).color : null,
         tab: tab ? getComputedStyle(tab).color : null
       };
     })()`);
     fs.writeFileSync(path.join(outDir, "smoke-files.png"), (await win.webContents.capturePage()).toPNG());
-    await click('[data-smoke="tab-meetings"]');
+    await click('[data-smoke="view-meetings"]');
     const meetingCards = await exec(`document.querySelectorAll(".meeting").length`);
     const calSettings = await exec(`!!document.querySelector('[data-smoke="cal-settings"]')`);
     await click('[data-smoke="cal-settings"]');
     const calDialog = await exec(`document.body.innerText.includes("Cal.com API key")`);
     await escape();
     fs.writeFileSync(path.join(outDir, "smoke-meetings.png"), (await win.webContents.capturePage()).toPNG());
-    await click('[data-smoke="tab-mail"]');
+    await click('[data-smoke="view-mail"]');
     const mailPanel = await exec(`!!document.querySelector(".mail-connect")`);
     fs.writeFileSync(path.join(outDir, "smoke-mail.png"), (await win.webContents.capturePage()).toPNG());
-    await click('[data-smoke="tab-timeline"]');
-    const ganttRows = await exec(`document.querySelectorAll(".gantt__row").length`);
+    await click('[data-smoke="view-timeline"]');
+    const ganttRows = await exec(`document.querySelectorAll(".tl__row").length`);
     fs.writeFileSync(path.join(outDir, "smoke-timeline.png"), (await win.webContents.capturePage()).toPNG());
-    await click('[data-smoke="tab-contributions"]');
+    await click('[data-smoke="view-contributions"]');
     const contribCards = await exec(`document.querySelectorAll(".contrib").length`);
     const githubCard = await exec(`!!document.querySelector(".github-card")`);
     const githubActivity = await exec(`!!document.querySelector('[data-smoke="github-activity"]')`);
@@ -177,9 +177,9 @@ app.whenReady().then(async () => {
     const todoAdded = await exec(`document.body.innerText.includes("added to To do")`);
     await wait(700);
     fs.writeFileSync(path.join(outDir, "smoke-contributions.png"), (await win.webContents.capturePage()).toPNG());
-    await click('[data-smoke="tab-board"]');
+    await click('[data-smoke="view-board"]');
     const importedTasks = await exec(`document.querySelectorAll(".task").length`);
-    await click('[data-smoke="tab-contributions"]');
+    await click('[data-smoke="view-contributions"]');
 
     await click('[data-smoke="github-connect"]');
     const githubDialog = await exec(`document.body.innerText.includes("Connect a GitHub repository")`);
@@ -195,7 +195,7 @@ app.whenReady().then(async () => {
     await escape();
     const reportClosed = await exec(`!document.querySelector(".report")`);
 
-    await click('[data-smoke="tab-board"]');
+    await click('[data-smoke="view-board"]');
     panels = { ...hubUi, taskDialog, taskDialogClosed, fileRows, iconColors, meetingCards, calSettings, calDialog, mailPanel, ganttRows, contribCards, githubCard, githubActivity, heatmapCells, ghRepos, ghCommits, ghIssues, addIssueTodos, todoAdded, importedTasks, githubDialog, reportOpen, reportFont, reportClosed };
 
     const menuClicked = await click('[data-smoke="menu-trigger"]');
@@ -228,7 +228,7 @@ app.whenReady().then(async () => {
 
   if (shell) {
     // Composer lives on the Chat tab now.
-    await click('[data-smoke="tab-chat"]');
+    await click('[data-smoke="view-chat"]');
     await wait(300);
 
     // Composer: type through the native setter so React sees the change, then send.
@@ -291,7 +291,7 @@ app.whenReady().then(async () => {
     const settingsOpen = await exec(`!!document.querySelector(".settings-screen")`);
     const scaleControl = await exec(`!!document.querySelector('[data-smoke="scale-control"]')`);
     const fontControl = await exec(`!!document.querySelector('[data-smoke="font-control"]')`);
-    await click('[data-smoke="font-control"] .seg__item:nth-child(2)');
+    await click('[data-smoke="font-control"] .seg__item:nth-child(3)');
     const fontNative = await exec(`document.documentElement.dataset.font === "native"`);
     await click('[data-smoke="font-control"] .seg__item:nth-child(1)');
     const profileOpened = await click('[data-smoke="settings-profile"]');
@@ -352,7 +352,7 @@ app.whenReady().then(async () => {
   }
 
   if (!panels.skipped) {
-    if (panels.tabs < 6) failures.push(`expected 6 tabs, saw ${panels.tabs}`);
+    if (panels.tabs < 7) failures.push(`expected 7 views, saw ${panels.tabs}`);
     if (panels.columns !== 4) failures.push(`expected 4 board columns, saw ${panels.columns}`);
     if (panels.tasks < 1) failures.push("board has no tasks");
     if (panels.workspaces < 1) failures.push("sidebar has no projects");

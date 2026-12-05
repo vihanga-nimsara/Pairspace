@@ -40,7 +40,7 @@ function read(): Preferences {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULTS;
     const parsed = { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Preferences>) };
-    if (typeof parsed.uiScale !== "number" || parsed.uiScale < 0.9 || parsed.uiScale > 1.5) {
+    if (typeof parsed.uiScale !== "number" || parsed.uiScale < 0.8 || parsed.uiScale > 1.5) {
       parsed.uiScale = DEFAULTS.uiScale;
     }
     if (parsed.font !== "inter" && parsed.font !== "native" && parsed.font !== "geist") {
@@ -85,7 +85,7 @@ export function usePreferences() {
   useEffect(() => {
     document.documentElement.dataset.theme = prefs.theme;
     try {
-      window.pairspace?.window?.setZoom(Math.max(0.9, prefs.uiScale));
+      window.pairspace?.window?.setZoom(Math.max(0.8, prefs.uiScale));
     } catch {
       // no bridge (browser preview); the preference still applies next launch
     }

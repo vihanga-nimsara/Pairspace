@@ -159,8 +159,13 @@ export default function App() {
       setPref("uiScale", 1);
       return;
     }
-    const next = Math.min(1.5, Math.max(0.9, Math.round((prefs.uiScale + delta) * 100) / 100));
+    const next = Math.min(1.5, Math.max(0.8, Math.round((prefs.uiScale + delta) * 100) / 100));
     setPref("uiScale", next);
+  }
+
+  function openSettings() {
+    setBlogOpen(false);
+    setSettingsOpen(true);
   }
 
   useEffect(() => {
@@ -172,7 +177,7 @@ export default function App() {
       }
       if (event.key === ",") {
         event.preventDefault();
-        setSettingsOpen(true);
+        openSettings();
       }
       if (event.key.toLowerCase() === "n") {
         event.preventDefault();
@@ -455,7 +460,7 @@ export default function App() {
               setSearchOpen(true);
             },
             onNotifications: () => setNotificationsOpen(true),
-            onSettings: () => setSettingsOpen(true),
+            onSettings: () => openSettings(),
             onSignOut: () => void window.pairspace.auth.signOut(),
             unread: notifications.length,
           }}
@@ -736,7 +741,7 @@ export default function App() {
                 <div className="t-caption t-truncate" style={{ maxWidth: 180 }}>{user.email ?? "Signed in"}</div>
               </div>
               <MenuSeparator />
-              <MenuItem data-smoke="settings-item" onSelect={() => setSettingsOpen(true)}>
+              <MenuItem data-smoke="settings-item" onSelect={() => openSettings()}>
                 <Icon name="settings" size={14} /> Settings
               </MenuItem>
               <MenuItem onSelect={() => void window.pairspace.auth.signOut()}>
@@ -804,7 +809,7 @@ export default function App() {
                     <MenuItem onSelect={() => setNewWorkspaceOpen(true)}>
                       <Icon name="plus" size={14} /> New project
                     </MenuItem>
-                    <MenuItem onSelect={() => setSettingsOpen(true)}>
+                    <MenuItem onSelect={() => openSettings()}>
                       <Icon name="settings" size={14} /> Settings
                     </MenuItem>
                     <MenuSeparator />

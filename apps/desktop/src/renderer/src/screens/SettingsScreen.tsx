@@ -670,7 +670,7 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
                       description="Zoom the whole interface. Ctrl + / Ctrl − / Ctrl 0 also work."
                       control={
                         <div className="seg" data-smoke="scale-control" role="group" aria-label="Interface scale">
-                          {[90, 100, 110, 125].map((value) => (
+                          {[80, 90, 100, 110, 125].map((value) => (
                             <button
                               key={value}
                               type="button"

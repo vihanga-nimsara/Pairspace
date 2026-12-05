@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PaddockInput, PaddockPost } from "@pairspace/shared";
 import { Badge, Button, Icon, IconButton, Input, Switch } from "@pairspace/ui";
+import {
+  isRichTextEmpty,
+  richTextToPlain,
+  RichTextEditor,
+  RichTextView,
+  sanitizeRichText,
+  toEditorHtml,
+} from "../components/RichText";
 import { usePaddock } from "../lib/use-paddock";
 
 type Draft = {
@@ -39,7 +47,7 @@ function toDraft(post: PaddockPost): Draft {
     title: post.title,
     slug: post.slug,
     excerpt: post.excerpt ?? "",
-    content: post.content,
+    content: toEditorHtml(post.content),
     image: post.image ?? "",
     author: post.author ?? "F1 Paddock SL",
     published: post.published,
@@ -72,18 +80,11 @@ function slugify(input: string): string {
 }
 
 function words(text: string): number {
-  return text.trim().split(/\s+/).filter(Boolean).length;
+  return richTextToPlain(text).split(/\s+/).filter(Boolean).length;
 }
 
 function readMinutes(text: string): number {
   return Math.max(1, Math.round(words(text) / 200));
-}
-
-function paragraphs(text: string): string[] {
-  return text
-    .split(/\n{2,}/)
-    .map((part) => part.trim())
-    .filter(Boolean);
 }
 
 function formatDate(value: string | null): string {
@@ -273,7 +274,7 @@ function Studio({
   const save = useCallback(async () => {
     if (!draft || saving) return;
     const title = draft.title.trim();
-    const content = draft.content.trim();
+    const content = sanitizeRichText(draft.content);
     if (!title) {
       document.getElementById("paddock-title")?.focus();
       return;
@@ -288,7 +289,7 @@ function Studio({
       title,
       slug: draft.slug.trim() || slugify(title),
       excerpt: draft.excerpt.trim(),
-      content: draft.content,
+      content,
       image: draft.image.trim(),
       author: draft.author.trim() || "F1 Paddock SL",
       published: draft.published,
@@ -649,19 +650,25 @@ function Studio({
                 ) : null}
               </div>
 
-              <label className="field" style={{ flex: 1 }}>
-                <span className="field__label">Body</span>
-                <textarea
+              <div className="field" style={{ flex: 1 }}>
+                <div className="blog__body-head">
+                  <span className="field__label">Body</span>
+                  <span className="blog__body-hint">
+                    Ctrl+B bold · Ctrl+I italic · Ctrl+U underline · Ctrl+Shift+7/8 lists
+                  </span>
+                </div>
+                <RichTextEditor
                   id="paddock-body"
-                  className="textarea blog__body"
-                  placeholder="Write the post here. Separate paragraphs with a blank line."
+                  ariaLabel="Post body"
+                  className="blog__body"
+                  placeholder="Write the post here. Use the toolbar for bold, italics, underline, lists and quotes."
                   value={draft.content}
-                  onChange={(event) => patch({ content: event.target.value })}
+                  onChange={(content) => patch({ content })}
                 />
                 <span className="blog__url">
                   {wordTotal ? `${wordTotal} words · ${readMinutes(draft.content)} min read` : "Empty body"}
                 </span>
-              </label>
+              </div>
 
               <div className="blog__publish">
                 <Switch
@@ -805,24 +812,49 @@ function Studio({
 
         <div className="blog__preview-body">
           {tab === "preview" ? (
-            <article>
-              <p className="blog__url t-truncate">{siteUrl}/stories/{slug || "…"}</p>
-              <h1 className="blog__preview-title">{draft?.title || "Untitled post"}</h1>
-              {draft?.excerpt ? <p className="blog__preview-excerpt">{draft.excerpt}</p> : null}
-              {draft?.image ? <img className="blog__cover" src={draft.image} alt="Cover" /> : null}
-              <div className="blog__preview-text">
-                {draft && paragraphs(draft.content).length ? (
-                  paragraphs(draft.content).map((paragraph, index) => (
-                    <p key={index}>{paragraph}</p>
-                  ))
-                ) : (
-                  <p className="blog__preview-placeholder">The body preview appears here.</p>
-                )}
+            <article className="blog__article">
+              <div className="blog__article-bar">
+                <span className="blog__url t-truncate">
+                  {host}/stories/{slug || "…"}
+                </span>
+                {draft?.id && draft.published ? (
+                  <button
+                    type="button"
+                    className="blog__article-open"
+                    onClick={() => window.open(`${siteUrl}/stories/${slug}`, "_blank")}
+                  >
+                    <Icon name="external" size={12} />
+                    Live
+                  </button>
+                ) : null}
               </div>
-              <p className="blog__url" style={{ marginTop: 16 }}>
-                {draft?.author || "F1 Paddock SL"} · {wordTotal} words ·{" "}
-                {readMinutes(draft?.content ?? "")} min read
-              </p>
+
+              {draft?.image ? (
+                <div className="blog__article-cover">
+                  <img src={draft.image} alt="Cover" />
+                </div>
+              ) : null}
+
+              <span className="blog__article-kicker">{draft?.author || "F1 Paddock SL"}</span>
+              <h1 className="blog__article-title">{draft?.title || "Untitled post"}</h1>
+              {draft?.excerpt ? (
+                <p className="blog__article-excerpt">{draft.excerpt}</p>
+              ) : null}
+
+              <div className="blog__article-meta">
+                <span>{draft?.created_at ? formatDate(draft.created_at) : "New post"}</span>
+                <span aria-hidden="true">·</span>
+                <span>{readMinutes(draft?.content ?? "")} min read</span>
+                <span aria-hidden="true">·</span>
+                <span>{wordTotal} words</span>
+              </div>
+              <div className="blog__article-rule" aria-hidden="true" />
+
+              {isRichTextEmpty(draft?.content ?? "") ? (
+                <p className="blog__preview-placeholder">The body preview appears here.</p>
+              ) : (
+                <RichTextView html={draft?.content ?? ""} className="blog__preview-text" />
+              )}
             </article>
           ) : (
             <dl className="blog__details">
