@@ -21,6 +21,15 @@ import {
   type Workspace,
 } from "./hub";
 
+function iconFileToDataUrl(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(reader.error ?? new Error("Could not read the image."));
+    reader.readAsDataURL(file);
+  });
+}
+
 export function useHub() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>(WORKSPACES);
   const [tasks, setTasks] = useState<Task[]>(TASKS);
@@ -280,13 +289,21 @@ export function useHub() {
     );
   }, [workspace.id]);
 
-  const createWorkspace = useCallback((input: { name: string; subject: string; deadline: string }) => {
+  const createWorkspace = useCallback(async (input: {
+    name: string;
+    subject: string;
+    deadline: string;
+    icon?: { file?: File; url?: string };
+  }): Promise<string | null> => {
     const id = `ws${Date.now()}`;
     const code = input.name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 12);
+    const iconUrl = input.icon?.file
+      ? await iconFileToDataUrl(input.icon.file)
+      : input.icon?.url?.trim() || null;
     const workspace: Workspace = {
       id,
       name: input.name,
@@ -296,9 +313,21 @@ export function useHub() {
       members: WORKSPACES[0].members.slice(0, 1),
       invite: `${INVITE_HOST}/join/${code || "new-group"}`,
       repo: null,
+      iconUrl,
     };
     setWorkspaces((current) => [...current, workspace]);
     setActiveId(id);
+    return id;
+  }, []);
+
+  const setWorkspaceIcon = useCallback(async (id: string, input: { file?: File; url?: string }) => {
+    const iconUrl = input.file
+      ? await iconFileToDataUrl(input.file)
+      : input.url?.trim() || null;
+    setWorkspaces((current) =>
+      current.map((item) => (item.id === id ? { ...item, iconUrl } : item)),
+    );
+    return true;
   }, []);
 
   const openWorkspace = useCallback((id: string) => {
@@ -342,6 +371,7 @@ export function useHub() {
     connectGithub,
     disconnectGithub,
     createWorkspace,
+    setWorkspaceIcon,
     setUnread,
   };
 }

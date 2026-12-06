@@ -24,6 +24,8 @@ export type Workspace = {
   members: Member[];
   invite: string;
   repo: GithubRepo | null;
+  /** Public image for the project icon; null uses the generated colour cover. */
+  iconUrl: string | null;
 };
 
 export type GithubRepo = {
@@ -145,6 +147,7 @@ export const WORKSPACES: Workspace[] = [
     deadline: "2026-12-12",
     members: MEMBERS,
     invite: `${INVITE_HOST}/join/mob-3402`,
+    iconUrl: null,
     repo: {
       owner: "pairspace",
       name: "mobile-app",
@@ -162,6 +165,7 @@ export const WORKSPACES: Workspace[] = [
     deadline: "2026-11-28",
     members: MEMBERS.slice(0, 3),
     invite: `${INVITE_HOST}/join/ds-2100`,
+    iconUrl: null,
     repo: {
       owner: "vihanga",
       name: "campus-data-viz",
@@ -179,6 +183,7 @@ export const WORKSPACES: Workspace[] = [
     deadline: "2026-12-02",
     members: [MEMBERS[0], MEMBERS[3]],
     invite: `${INVITE_HOST}/join/ph-1180`,
+    iconUrl: null,
     repo: null,
   },
 ];

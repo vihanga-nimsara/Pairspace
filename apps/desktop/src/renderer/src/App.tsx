@@ -38,7 +38,7 @@ import { useDemoHub, useSupabaseHub } from "./lib/use-supabase-hub";
 import { useGithubActivity } from "./lib/use-github-activity";
 import { useGmail } from "./lib/use-gmail";
 import { useDirectChat } from "./lib/use-direct-chat";
-import { projectHue, projectHues, projectInitials, setProjectHue } from "./lib/project-avatar";
+import { projectHue, projectHues, setProjectHue } from "./lib/project-avatar";
 import { isSupabaseConfigured } from "./lib/supabase";
 import {
   MEMBER_BY_ID,
@@ -48,6 +48,7 @@ import {
   inviteUrl,
   mentionName,
   timeAgo,
+  type Workspace,
 } from "./lib/hub";
 import { BoardPanel } from "./panels/BoardPanel";
 import { FilesPanel } from "./panels/FilesPanel";
@@ -108,23 +109,179 @@ function ProjectCover({
   name,
   size = 24,
   color,
+  src,
+  className,
 }: {
   name: string;
   size?: number;
   color?: string;
+  src?: string | null;
+  className?: string;
 }) {
   const hue = color ?? projectHue(name);
+  const image = src?.trim() || "";
   return (
     <span
-      className="project-cover"
+      className={`project-cover${image ? " project-cover--image" : ""}${className ? ` ${className}` : ""}`}
       aria-hidden="true"
       style={{
         width: size,
         height: size,
         flexBasis: size,
-        background: `linear-gradient(135deg, ${hue}, color-mix(in srgb, ${hue} 48%, #000))`,
+        background: image
+          ? "var(--surface-strong)"
+          : `linear-gradient(135deg, ${hue}, color-mix(in srgb, ${hue} 48%, #000))`,
       }}
-    />
+    >
+      {image ? <img src={image} alt="" loading="lazy" /> : null}
+    </span>
+  );
+}
+
+function useFilePreview(file: File | null) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file) {
+      setUrl(null);
+      return;
+    }
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+  return url;
+}
+
+function ProjectIconField({
+  name,
+  hue,
+  url,
+  file,
+  onChange,
+}: {
+  name: string;
+  hue: string;
+  url: string;
+  file: File | null;
+  onChange: (next: { url: string; file: File | null }) => void;
+}) {
+  const preview = useFilePreview(file);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <div className="project-icon-field">
+      <ProjectCover
+        name={name || "New project"}
+        color={hue}
+        src={preview ?? (url.trim() || null)}
+        size={48}
+      />
+      <div className="project-icon-field__body">
+        <Input
+          placeholder="https://example.com/icon.png"
+          aria-label="Project icon URL"
+          value={url}
+          onChange={(event) => onChange({ url: event.target.value, file: null })}
+        />
+        <div className="project-icon-field__actions">
+          <Button
+            size="sm"
+            variant="secondary"
+            leading={<Icon name="upload" size={13} />}
+            onClick={() => inputRef.current?.click()}
+          >
+            Upload image
+          </Button>
+          {file || url.trim() ? (
+            <Button size="sm" variant="quiet" onClick={() => onChange({ url: "", file: null })}>
+              Remove
+            </Button>
+          ) : null}
+          <span className="t-caption">PNG, JPG, WebP or SVG · up to 3 MB</span>
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+            hidden
+            onChange={(event) => {
+              const picked = event.target.files?.[0];
+              event.target.value = "";
+              if (!picked) return;
+              if (picked.size > 3 * 1024 * 1024) {
+                toast.error("Choose an image under 3 MB");
+                return;
+              }
+              onChange({ url: "", file: picked });
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProjectIconDialog({
+  hub,
+  workspace,
+  onClose,
+}: {
+  hub: { setWorkspaceIcon: (id: string, input: { file?: File; url?: string }) => Promise<boolean> };
+  workspace: Workspace;
+  onClose: () => void;
+}) {
+  const [url, setUrl] = useState(workspace.iconUrl ?? "");
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function save(next?: { url: string; file?: File }) {
+    if (busy) return;
+    setBusy(true);
+    const ok = await hub.setWorkspaceIcon(
+      workspace.id,
+      next ?? { url: url.trim(), file: file ?? undefined },
+    );
+    setBusy(false);
+    if (!ok) {
+      toast.error("Could not save the project icon.");
+      return;
+    }
+    toast.success(next ? "Project icon removed" : "Project icon updated");
+    onClose();
+  }
+
+  return (
+    <Dialog open onOpenChange={(value) => (value ? undefined : onClose())}>
+      <DialogContent
+        title="Project icon"
+        description="Paste an image URL or upload a file. The colour cover is used when there is no image."
+        footer={
+          <>
+            <DialogClose asChild>
+              <Button variant="secondary" size="sm">Cancel</Button>
+            </DialogClose>
+            {workspace.iconUrl ? (
+              <Button variant="quiet" size="sm" disabled={busy} onClick={() => void save({ url: "" })}>
+                Remove
+              </Button>
+            ) : null}
+            <Button size="sm" loading={busy} onClick={() => void save()}>
+              Save icon
+            </Button>
+          </>
+        }
+      >
+        <ProjectIconField
+          name={workspace.name}
+          hue={projectHue(workspace.name)}
+          url={url}
+          file={file}
+          onChange={(next) => {
+            setUrl(next.url);
+            setFile(next.file);
+          }}
+        />
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -164,6 +321,7 @@ export default function App() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [newWorkspaceOpen, setNewWorkspaceOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
+  const [iconProject, setIconProject] = useState<Workspace | null>(null);
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinCode, setJoinCode] = useState("");
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -507,7 +665,7 @@ export default function App() {
                 data-smoke="project-switcher"
                 aria-label={`Switch project from ${hub.workspace.name}`}
               >
-                <ProjectCover name={hub.workspace.name} size={30} />
+                <ProjectCover name={hub.workspace.name} src={hub.workspace.iconUrl} size={30} />
                 <span className="sidebar__workspace-text">
                   <span className="sidebar__workspace-name t-truncate">{hub.workspace.name}</span>
                   <span className="sidebar__workspace-sub t-truncate">{hub.workspace.subject}</span>
@@ -522,7 +680,7 @@ export default function App() {
                   key={workspace.id}
                   onSelect={() => openProject(workspace.id)}
                 >
-                  <ProjectCover name={workspace.name} size={18} />
+                  <ProjectCover name={workspace.name} src={workspace.iconUrl} size={18} />
                   <span className="t-truncate" style={{ flex: 1 }}>{workspace.name}</span>
                   {workspace.id === hub.workspace.id ? <Icon name="check" size={12} /> : null}
                 </MenuItem>
@@ -684,16 +842,37 @@ export default function App() {
                     data-label={workspace.name}
                     onClick={() => openProject(workspace.id)}
                   >
-                    <ProjectCover name={workspace.name} size={24} />
+                    <ProjectCover name={workspace.name} src={workspace.iconUrl} size={20} />
                     <span className="sidebar-project__text">
                       <span className="sidebar-project__name t-truncate">{workspace.name}</span>
                       <span className="sidebar-project__sub t-truncate">
-                        {workspace.subject.split(" · ")[0]}
+                        {workspace.subject.split(" · ")[0]} ·{" "}
+                        {days < 0 ? `${Math.abs(days)}d late` : `${days}d`}
                       </span>
                     </span>
                   </button>
-                  <span className="sidebar-project__days">
-                    {days < 0 ? `${Math.abs(days)}d late` : `${days}d`}
+                  <span
+                    className="sidebar-project__members"
+                    aria-label={`${workspace.members.length} members`}
+                    title={workspace.members.map((member) => member.name).join(", ")}
+                  >
+                    {workspace.members.slice(0, 3).map((member) => (
+                      <span
+                        key={member.id}
+                        className="sidebar-project__member"
+                        style={{
+                          background: member.hue ?? "var(--surface-strong)",
+                          backgroundImage: member.avatarUrl ? `url(${member.avatarUrl})` : undefined,
+                        }}
+                      >
+                        {member.avatarUrl ? "" : member.initials.slice(0, 1)}
+                      </span>
+                    ))}
+                    {workspace.members.length > 3 ? (
+                      <span className="sidebar-project__member sidebar-project__member--more">
+                        +{workspace.members.length - 3}
+                      </span>
+                    ) : null}
                   </span>
                   <Menu>
                     <MenuTrigger asChild>
@@ -708,6 +887,9 @@ export default function App() {
                     <MenuContent align="end" side="right" sideOffset={6}>
                       <MenuItem onSelect={() => openProject(workspace.id)}>
                         <Icon name="folder" size={14} /> Open project
+                      </MenuItem>
+                      <MenuItem onSelect={() => setIconProject(workspace)}>
+                        <Icon name="upload" size={14} /> Change icon
                       </MenuItem>
                       <MenuItem
                         onSelect={() => {
@@ -767,7 +949,7 @@ export default function App() {
               <span className="sidebar__count">{repos.length}</span>
             </div>
             <div className="sidebar__repo-list">
-              {repos.map((repo) => (
+              {repos.slice(0, 3).map((repo) => (
                 <button
                   key={repo.id}
                   type="button"
@@ -789,6 +971,20 @@ export default function App() {
                   </span>
                 </button>
               ))}
+              {repos.length > 3 ? (
+                <button
+                  type="button"
+                  className="row row--repo"
+                  data-smoke="repos-all"
+                  onClick={() => openTab("contributions")}
+                >
+                  <span className="row__icon"><Icon name="github" size={14} /></span>
+                  <span className="row__text">
+                    <span className="row__title">All repositories</span>
+                  </span>
+                  <span className="row__trailing">{repos.length}</span>
+                </button>
+              ) : null}
             </div>
           </div>
         ) : null}
@@ -1139,12 +1335,20 @@ export default function App() {
         open={newWorkspaceOpen}
         onClose={() => setNewWorkspaceOpen(false)}
         onCreate={(input) => {
-          hub.createWorkspace(input);
+          void hub.createWorkspace(input);
           setNewWorkspaceOpen(false);
           setSettingsOpen(false);
           setTab("board");
         }}
       />
+
+      {iconProject ? (
+        <ProjectIconDialog
+          hub={hub}
+          workspace={iconProject}
+          onClose={() => setIconProject(null)}
+        />
+      ) : null}
 
       <Dialog open={notificationsOpen} onOpenChange={setNotificationsOpen}>
         <DialogContent
@@ -1234,23 +1438,39 @@ function NewWorkspaceDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  onCreate: (input: { name: string; subject: string; deadline: string }) => void;
+  onCreate: (input: {
+    name: string;
+    subject: string;
+    deadline: string;
+    icon?: { file?: File; url?: string };
+  }) => void;
 }) {
   const [name, setName] = useState("");
   const [subject, setSubject] = useState("");
   const [deadline, setDeadline] = useState(new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10));
   const [hue, setHue] = useState(projectHues()[0]);
+  const [iconUrl, setIconUrl] = useState("");
+  const [iconFile, setIconFile] = useState<File | null>(null);
+  const iconPreview = useFilePreview(iconFile);
 
   function submit() {
     if (!name.trim()) return;
     setProjectHue(name.trim(), hue);
+    const icon = iconFile
+      ? { file: iconFile }
+      : iconUrl.trim()
+        ? { url: iconUrl.trim() }
+        : undefined;
     onCreate({
       name: name.trim(),
       subject: subject.trim() || "No subject yet",
       deadline,
+      ...(icon ? { icon } : {}),
     });
     setName("");
     setSubject("");
+    setIconUrl("");
+    setIconFile(null);
   }
 
   return (
@@ -1269,16 +1489,16 @@ function NewWorkspaceDialog({
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div className="project-avatar-picker">
-            <span
+            <ProjectCover
+              name={name || "New project"}
+              color={hue}
+              src={iconPreview ?? (iconUrl.trim() || null)}
+              size={44}
               className="project-avatar-preview"
-              style={{ background: hue }}
-              aria-hidden="true"
-            >
-              {projectInitials(name)}
-            </span>
+            />
             <span className="project-avatar-text">
               <span className="field__label">Project avatar</span>
-              <span className="t-caption">Pick a colour for the sidebar card.</span>
+              <span className="t-caption">Pick a colour or add an image.</span>
               <ColorPicker
                 value={hue}
                 onChange={setHue}
@@ -1286,6 +1506,19 @@ function NewWorkspaceDialog({
                 label="Project avatar colour"
               />
             </span>
+          </div>
+          <div className="field">
+            <span className="field__label">Icon image</span>
+            <ProjectIconField
+              name={name}
+              hue={hue}
+              url={iconUrl}
+              file={iconFile}
+              onChange={(next) => {
+                setIconUrl(next.url);
+                setIconFile(next.file);
+              }}
+            />
           </div>
           <label className="field">
             <span className="field__label">Project name</span>

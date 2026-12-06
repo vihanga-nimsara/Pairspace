@@ -3273,11 +3273,11 @@ a:hover {
   line-height: 14px;
 }
 .row__avatar {
-  width: 18px;
-  height: 18px;
-  flex-basis: 18px;
-  border-radius: 4px;
-  font-size: 9.5px;
+  width: 20px;
+  height: 20px;
+  flex-basis: 20px;
+  border-radius: 5px;
+  font-size: 10px;
 }
 .row__trailing {
   font-size: 11px;
@@ -6196,4 +6196,120 @@ html[data-reduce-motion="true"] .kt-track {
 .sidebar--collapsed .sidebar-project__days,
 .sidebar--collapsed .sidebar-project__more {
   display: none;
+}
+
+/* Sidebar alignment, project member stack and a non-settings active state. */
+.sidebar-project {
+  padding: 0 6px 0 8px;
+}
+.sidebar-project__main {
+  gap: 8px;
+}
+.sidebar-project__members {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding-left: 2px;
+}
+.sidebar-project__member {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-left: -4px;
+  border: 1.5px solid var(--bg-frame);
+  border-radius: 50%;
+  background-size: cover;
+  background-position: center;
+  color: #fff;
+  font-size: 7.5px;
+  font-weight: 700;
+  line-height: 1;
+  overflow: hidden;
+}
+.sidebar-project__member:first-child {
+  margin-left: 0;
+}
+.sidebar-project__member--more {
+  background: var(--surface-strong);
+  color: var(--text-subdued);
+}
+
+.row[aria-current="page"],
+.row[aria-selected="true"] {
+  background: transparent;
+  color: var(--text);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.row[aria-current="page"] svg,
+.row[aria-selected="true"] svg {
+  color: var(--accent-text);
+}
+.sidebar-project.is-active {
+  background: transparent;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.sidebar-project.is-active .project-cover {
+  box-shadow: 0 0 0 2px var(--accent-ring);
+}
+
+.sidebar--collapsed .sidebar-project__members {
+  display: none;
+}
+
+/* Align every sidebar label to one left edge. */
+.sidebar-project {
+  padding-left: 6px;
+}
+.sidebar-project__main {
+  gap: 4px;
+}
+.sidebar__list .row--tall {
+  gap: 4px;
+  padding-left: 6px;
+}
+.row--search {
+  padding-left: 7px;
+}
+
+.sidebar__list {
+  padding: 0 0 10px;
+}
+.sidebar-project {
+  padding-left: 8px;
+}
+.sidebar__list .row--tall {
+  padding-left: 8px;
+}
+
+.project-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.project-cover--image::before,
+.project-cover--image::after {
+  display: none;
+}
+.project-icon-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.project-icon-field__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.project-icon-field__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.project-icon-field__actions .t-caption {
+  margin-left: auto;
 }

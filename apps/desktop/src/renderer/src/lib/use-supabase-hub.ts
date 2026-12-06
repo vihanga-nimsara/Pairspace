@@ -603,9 +603,47 @@ export function useSupabaseHub(auth: AuthState): Hub {
     return { ok: true, id: data as string };
   }, []);
 
-  const createWorkspace = useCallback(async (input: { name: string; subject: string; deadline: string }) => {
+  const setWorkspaceIcon = useCallback(async (id: string, input: { file?: File; url?: string }) => {
     const client = await getSupabaseClient();
-    if (!client) return;
+    if (!client) return false;
+    let iconUrl = input.url?.trim() || null;
+    if (input.file) {
+      const ext = (input.file.name.split(".").pop() || "png")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "") || "png";
+      const path = `${id}/icon-${Date.now()}.${ext}`;
+      const uploaded = await client.storage
+        .from("workspace-icons")
+        .upload(path, input.file, {
+          contentType: input.file.type || "image/png",
+          upsert: true,
+        });
+      if (uploaded.error) {
+        console.warn("[hub] workspace icon upload failed", uploaded.error.message);
+        return false;
+      }
+      iconUrl = client.storage.from("workspace-icons").getPublicUrl(path).data.publicUrl;
+    }
+    const { error } = await client.rpc("set_workspace_icon", {
+      p_workspace: id,
+      p_icon: iconUrl,
+    });
+    if (error) {
+      console.warn("[hub] could not save the workspace icon", error.message);
+      return false;
+    }
+    setWorkspaces((cur) => cur.map((w) => (w.id === id ? { ...w, iconUrl } : w)));
+    return true;
+  }, []);
+
+  const createWorkspace = useCallback(async (input: {
+    name: string;
+    subject: string;
+    deadline: string;
+    icon?: { file?: File; url?: string };
+  }) => {
+    const client = await getSupabaseClient();
+    if (!client) return null;
     const { data: newId } = await client.rpc("create_workspace", { p_name: input.name, p_subject: input.subject, p_deadline: input.deadline });
     if (newId) {
       const { data } = await client.from("workspaces").select("*, workspace_members(user_id, role, profiles(display_name, avatar_url)), github_repos(owner, name, branch, html_url, last_synced_at)").eq("id", newId).single();
@@ -614,8 +652,10 @@ export function useSupabaseHub(auth: AuthState): Hub {
         setWorkspaces((cur) => [...cur, mapped]);
         setActiveId(mapped.id);
       }
+      if (input.icon) await setWorkspaceIcon(newId as string, input.icon);
     }
-  }, []);
+    return (newId as string | null) ?? null;
+  }, [setWorkspaceIcon]);
 
   const milestones = useMemo(() => MILESTONES.filter((m) => m.workspaceId === activeId), [activeId]);
   const commits = useMemo(() => REPO_COMMITS.filter((c) => c.workspaceId === activeId), [activeId]);
@@ -669,6 +709,7 @@ export function useSupabaseHub(auth: AuthState): Hub {
     connectGithub,
     disconnectGithub,
     createWorkspace,
+    setWorkspaceIcon,
     joinWorkspace,
     setUnread,
   };
@@ -685,6 +726,7 @@ function mapWorkspace(row: any): Workspace {
     deadline: row.deadline,
     members: members.length ? members : [{ id: "vihanga", name: "Vihanga Nimsara", initials: "VN", hue: "#3b5cf6", role: "Lead", online: true }],
     invite: `${INVITE_HOST}/join/${row.code}`,
+    iconUrl: row.icon_url ?? null,
     repo: repoRow
       ? {
           owner: repoRow.owner,
