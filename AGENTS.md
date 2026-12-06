@@ -6,6 +6,9 @@ component APIs are **ported into that kit**: `Alert`, `Badge` light variants,
 `IconTile`, `OTPInput`, `ConfirmDialog`, plus sonner toasts. Keep the exported
 names and prop shapes ReUI-compatible, but style with PairSpace tokens.
 
+The ReUI installer currently writes the V1 `mcp.reui` shape; this repo keeps the
+OpenCode V2 `mcp.servers.reui` shape instead. Re-apply it if the installer runs.
+
 <!-- BEGIN:reui-agent-rules -->
 ## ReUI design rules (every UI edit, follow-ups included)
 
