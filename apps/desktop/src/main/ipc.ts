@@ -24,6 +24,7 @@ import { connectCal, disconnectCal, getCalState, loadCalBookings, loadCalEventTy
 
 let windowRegistered = false;
 let authRegistered = false;
+const activeNotifications = new Set<Notification>();
 
 export function registerWindowIpc() {
   if (windowRegistered) return;
@@ -162,6 +163,7 @@ export function registerAuthIpc() {
       ...(process.platform === "win32" ? { timeoutType: "default" as const } : {}),
     });
     notification.on("click", () => {
+      activeNotifications.delete(notification);
       if (win.isDestroyed()) return;
       if (win.isMinimized()) win.restore();
       win.show();
@@ -173,10 +175,19 @@ export function registerAuthIpc() {
         threadId: typeof value.threadId === "string" ? value.threadId : undefined,
       });
     });
+    notification.on("close", () => activeNotifications.delete(notification));
     notification.on("failed", (_event, error) => {
+      activeNotifications.delete(notification);
       console.warn("[notify] native notification failed", error);
     });
+    // Keep a reference: a Notification that is garbage-collected before Windows
+    // paints the toast never appears at all.
+    activeNotifications.add(notification);
     notification.show();
+    if (!win.isFocused()) {
+      win.flashFrame(true);
+      win.once("focus", () => win.flashFrame(false));
+    }
     return true;
   });
 

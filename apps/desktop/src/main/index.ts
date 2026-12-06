@@ -240,7 +240,7 @@ function createWindow() {
   bindUpdateWindow(mainWindow);
 }
 
-app.setAppUserModelId("ai.pairspace.desktop");
+app.setAppUserModelId(isDev ? process.execPath : "ai.pairspace.desktop");
 
 app.whenReady().then(() => {
   // pairspace://join/<code> links open the installed app from the invite page.

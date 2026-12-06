@@ -25,6 +25,7 @@ interaction contract, then styling with PairSpace tokens.
 | `alert-dialog` | `packages/ui/src/components/AlertDialog.tsx` | `ConfirmDialog`; blog delete/discard, sign-out |
 | `sonner` | `apps/desktop/src/renderer/src/components/Toaster.tsx` | Invite/code copy, blog save/publish, GitHub import, profile save, Gmail secret |
 | shadcn primitives | `packages/ui` | Button, Input, Select, Switch, Tooltip, Dialog, Badge, Skeleton, Meter/Progress already matched the ReUI tokens |
+| `c-sidebar-1` | `apps/desktop/src/renderer/src/App.tsx` | Workspace switcher, grouped Workspace/Projects nav, project covers, row action menus, footer account menu |
 
 ## Already covered by the existing kit
 

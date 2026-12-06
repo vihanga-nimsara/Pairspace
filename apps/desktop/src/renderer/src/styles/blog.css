@@ -478,7 +478,7 @@
 
 .blog__detail-row dt {
   font-size: 11px;
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.04em;
   color: var(--text-faint);
 }
@@ -709,7 +709,7 @@
   flex: 0 0 96px;
   white-space: nowrap;
   font-size: 11px;
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.04em;
   color: var(--text-faint);
 }
@@ -1157,7 +1157,7 @@
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.14em;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--text-faint);
 }
 .blog__article-title {

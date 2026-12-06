@@ -58,8 +58,6 @@ import { TimelinePanel } from "./panels/TimelinePanel";
 import { MailPanel } from "./panels/MailPanel";
 import { OverviewPanel } from "./panels/OverviewPanel";
 import { BlogPanel } from "./panels/BlogPanel";
-import Strands from "./components/Strands";
-import logoSquare from "./assets/logo.png";
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   constructor(props: { children: ReactNode }) {
@@ -105,12 +103,29 @@ function Splash() {
   );
 }
 
-function workspaceInitials(name: string) {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
+/** An abstract cover tile for a project, generated from its chosen hue. */
+function ProjectCover({
+  name,
+  size = 24,
+  color,
+}: {
+  name: string;
+  size?: number;
+  color?: string;
+}) {
+  const hue = color ?? projectHue(name);
+  return (
+    <span
+      className="project-cover"
+      aria-hidden="true"
+      style={{
+        width: size,
+        height: size,
+        flexBasis: size,
+        background: `linear-gradient(135deg, ${hue}, color-mix(in srgb, ${hue} 48%, #000))`,
+      }}
+    />
+  );
 }
 
 function SidebarTip({
@@ -397,6 +412,14 @@ export default function App() {
     if (next === "chat") hub.setUnread(0);
   }
 
+  function openProject(id: string) {
+    hub.openWorkspace(id);
+    setBlogOpen(false);
+    setSettingsOpen(false);
+    setOverview(false);
+    setTab("board");
+  }
+
   function extractInviteCode(value: string) {
     const match = value.trim().match(/join\/([^/?#]+)/i);
     return match ? match[1] : value.trim();
@@ -476,107 +499,111 @@ export default function App() {
         <AppShell>
       <Sidebar className={prefs.compactSidebar ? "sidebar--collapsed" : undefined}>
         <div className="sidebar__head">
-          <span className="sidebar__logo" aria-hidden="true">
-            <img src={logoSquare} alt="" />
-          </span>
-          <span className="sidebar__brand-text">
-            <span className="sidebar__title">PairSpace</span>
-            <span className="sidebar__subtitle">Group Project Hub</span>
-          </span>
-          <div className="sidebar__actions">
-            <SidebarTip compact={prefs.compactSidebar} label="New project">
-              <IconButton
-                label="New project"
-                size="sm"
-                data-smoke="new-workspace"
-                onClick={() => setNewWorkspaceOpen(true)}
+          <Menu>
+            <MenuTrigger asChild>
+              <button
+                type="button"
+                className="sidebar__workspace"
+                data-smoke="project-switcher"
+                aria-label={`Switch project from ${hub.workspace.name}`}
               >
-                <Icon name="plus" size={14} />
-              </IconButton>
+                <ProjectCover name={hub.workspace.name} size={30} />
+                <span className="sidebar__workspace-text">
+                  <span className="sidebar__workspace-name t-truncate">{hub.workspace.name}</span>
+                  <span className="sidebar__workspace-sub t-truncate">{hub.workspace.subject}</span>
+                </span>
+                <Icon name="chevron-down" size={13} className="sidebar__workspace-chevron" />
+              </button>
+            </MenuTrigger>
+            <MenuContent align="start" side="bottom" sideOffset={6}>
+              <div className="sidebar__menu-label">Projects</div>
+              {hub.workspaces.map((workspace) => (
+                <MenuItem
+                  key={workspace.id}
+                  onSelect={() => openProject(workspace.id)}
+                >
+                  <ProjectCover name={workspace.name} size={18} />
+                  <span className="t-truncate" style={{ flex: 1 }}>{workspace.name}</span>
+                  {workspace.id === hub.workspace.id ? <Icon name="check" size={12} /> : null}
+                </MenuItem>
+              ))}
+              <MenuSeparator />
+              <MenuItem onSelect={() => setNewWorkspaceOpen(true)}>
+                <Icon name="plus" size={14} /> New project
+              </MenuItem>
+              <MenuItem
+                onSelect={() => {
+                  setJoinOpen(true);
+                  setJoinError(null);
+                }}
+              >
+                <Icon name="link" size={14} /> Join project
+              </MenuItem>
+            </MenuContent>
+          </Menu>
+        </div>
+
+        <div className="sidebar__group">
+          <div className="sidebar__group-label"><span>Workspace</span></div>
+          <div className="sidebar__nav">
+            <SidebarTip compact={prefs.compactSidebar} label="Search projects">
+              <button
+                type="button"
+                className="row row--search"
+                data-smoke="search-projects"
+                onClick={() => {
+                  if (prefs.compactSidebar) setPref("compactSidebar", false);
+                  setSearchOpen((value) => !value);
+                }}
+              >
+                <span className="row__icon"><Icon name="search" size={14} /></span>
+                <span className="row__text"><span className="row__title">Search</span></span>
+                <span className="row__kbd">Ctrl F</span>
+              </button>
+            </SidebarTip>
+            <SidebarTip compact={prefs.compactSidebar} label="Home">
+              <button
+                type="button"
+                className="row"
+                aria-current={overview && !settingsOpen && !blogOpen ? "page" : undefined}
+                data-smoke="home"
+                data-label="Home"
+                onClick={() => {
+                  setBlogOpen(false);
+                  setOverview(true);
+                  setSettingsOpen(false);
+                }}
+              >
+                <span className="row__icon"><Icon name="home" size={14} /></span>
+                <span className="row__text"><span className="row__title">Home</span></span>
+              </button>
             </SidebarTip>
             <SidebarTip compact={prefs.compactSidebar} label="Join project">
-              <IconButton
-                label="Join project"
-                size="sm"
+              <button
+                type="button"
+                className="row"
                 data-smoke="join-project"
                 onClick={() => {
                   setJoinOpen(true);
                   setJoinError(null);
                 }}
               >
-                <Icon name="link" size={14} />
-              </IconButton>
+                <span className="row__icon"><Icon name="link" size={14} /></span>
+                <span className="row__text"><span className="row__title">Join project</span></span>
+              </button>
             </SidebarTip>
             <SidebarTip compact={prefs.compactSidebar} label="Notifications">
-              <IconButton
-                label="Notifications"
-                size="sm"
+              <button
+                type="button"
+                className="row"
                 data-smoke="notifications"
                 onClick={() => setNotificationsOpen(true)}
               >
-                <Icon name="bell" size={14} />
-                {notifications.length ? <span className="icon-btn__dot" /> : null}
-              </IconButton>
+                <span className="row__icon"><Icon name="bell" size={14} /></span>
+                <span className="row__text"><span className="row__title">Notifications</span></span>
+                {notifications.length ? <span className="sidebar__badge">{notifications.length}</span> : null}
+              </button>
             </SidebarTip>
-          </div>
-        </div>
-
-        <div className="sidebar__nav">
-          <SidebarTip compact={prefs.compactSidebar} label="Search projects">
-            <button
-              type="button"
-              className="row row--search"
-              data-smoke="search-projects"
-              onClick={() => {
-                if (prefs.compactSidebar) setPref("compactSidebar", false);
-                setSearchOpen((value) => !value);
-              }}
-            >
-              <span className="row__icon"><Icon name="search" size={14} /></span>
-              <span className="row__text"><span className="row__title">Search</span></span>
-              <span className="row__kbd">Ctrl F</span>
-            </button>
-          </SidebarTip>
-          <SidebarTip compact={prefs.compactSidebar} label="Home">
-            <button
-              type="button"
-              className="row"
-              aria-current={overview && !settingsOpen && !blogOpen ? "page" : undefined}
-              data-smoke="home"
-              data-label="Home"
-              onClick={() => {
-                setBlogOpen(false);
-                setOverview(true);
-                setSettingsOpen(false);
-              }}
-            >
-              <span className="row__icon"><Icon name="home" size={14} /></span>
-              <span className="row__text"><span className="row__title">Home</span></span>
-            </button>
-          </SidebarTip>
-        </div>
-
-        {searchOpen ? (
-          <div className="sidebar__search">
-            <Input
-              autoFocus
-              aria-label="Search projects"
-              placeholder="Search projects…"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  setQuery("");
-                  setSearchOpen(false);
-                }
-              }}
-            />
-          </div>
-        ) : null}
-
-        <div className="sidebar__views">
-          <hr className="sidebar__rule" aria-hidden="true" />
-          <div className="sidebar__nav sidebar__nav--views">
             {TABS.map((item) => (
               <SidebarTip key={item.id} compact={prefs.compactSidebar} label={item.label}>
                 <button
@@ -605,74 +632,132 @@ export default function App() {
           </div>
         </div>
 
-        <div className="sidebar__list">
-          <div className="sidebar__section-head">
-            <span>Projects</span>
-            <span className="sidebar__section-count">{visibleWorkspaces.length}</span>
+        {searchOpen ? (
+          <div className="sidebar__search">
+            <Input
+              autoFocus
+              aria-label="Search projects"
+              placeholder="Search projects…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setQuery("");
+                  setSearchOpen(false);
+                }
+              }}
+            />
           </div>
+        ) : null}
 
-          {visibleWorkspaces.map((workspace) => {
-            const active = workspace.id === hub.workspace.id;
-            const days = daysUntil(workspace.deadline);
-            return (
-              <SidebarTip key={workspace.id} compact={prefs.compactSidebar} label={`${workspace.name} · ${workspace.subject}`}>
-                <button
-                  type="button"
-                  className="row row--tall"
-                  aria-current={active && !blogOpen ? "page" : undefined}
-                  title={`${workspace.name} · ${workspace.subject}`}
-                  data-label={workspace.name}
-                  data-smoke={`workspace-${workspace.id}`}
-                  onClick={() => {
-                    hub.openWorkspace(workspace.id);
-                    setBlogOpen(false);
-                    setSettingsOpen(false);
-                    setOverview(false);
-                    setTab("board");
-                  }}
-                >
-                  <span
-                    className="row__avatar"
-                    style={{ background: projectHue(workspace.name), color: "#ffffff" }}
-                  >
-                    {workspaceInitials(workspace.name)}
-                  </span>
-                  <span className="row__text">
-                    <span className="row__title t-truncate">{workspace.name}</span>
-                    <span className="row__sub t-truncate">{workspace.subject.split(" · ")[0]}</span>
-                  </span>
-                  <span className="row__trailing">{days < 0 ? `${Math.abs(days)}d late` : `${days}d`}</span>
-                </button>
-              </SidebarTip>
-            );
-          })}
-          {!visibleWorkspaces.length ? (
-            <div className="sidebar__empty">No matching projects</div>
-          ) : null}
-
-          <hr className="sidebar__rule" aria-hidden="true" />
-          <SidebarTip compact={prefs.compactSidebar} label="F1 Paddock Blog · f1paddocksl.com">
+        <div className="sidebar__group sidebar__group--projects">
+          <div className="sidebar__group-label sidebar__group-label--action">
+            <span>Projects</span>
+            <span className="sidebar__group-count">{visibleWorkspaces.length}</span>
             <button
               type="button"
-              className="row row--tall"
-              aria-current={blogOpen ? "page" : undefined}
-              title="F1 Paddock Blog · f1paddocksl.com"
-              data-label="F1 Paddock Blog"
-              data-smoke="paddock-blog"
-              onClick={() => {
-                setBlogOpen(true);
-                setOverview(false);
-                setSettingsOpen(false);
-              }}
+              className="sidebar__group-action"
+              data-smoke="new-workspace"
+              aria-label="New project"
+              title="New project"
+              onClick={() => setNewWorkspaceOpen(true)}
             >
-              <span className="row__avatar row__avatar--f1">F1</span>
-              <span className="row__text">
-                <span className="row__title t-truncate">F1 Paddock Blog</span>
-                <span className="row__sub t-truncate">f1paddocksl.com</span>
-              </span>
-              <span className="row__trailing">Studio</span>
+              <Icon name="plus" size={13} />
             </button>
-          </SidebarTip>
+          </div>
+
+          <div className="sidebar__list">
+            {visibleWorkspaces.map((workspace) => {
+              const active = workspace.id === hub.workspace.id;
+              const days = daysUntil(workspace.deadline);
+              return (
+                <div
+                  key={workspace.id}
+                  className={`sidebar-project${active ? " is-active" : ""}`}
+                  data-smoke={`workspace-${workspace.id}`}
+                >
+                  <button
+                    type="button"
+                    className="sidebar-project__main"
+                    aria-current={active && !blogOpen ? "page" : undefined}
+                    title={`${workspace.name} · ${workspace.subject}`}
+                    data-label={workspace.name}
+                    onClick={() => openProject(workspace.id)}
+                  >
+                    <ProjectCover name={workspace.name} size={24} />
+                    <span className="sidebar-project__text">
+                      <span className="sidebar-project__name t-truncate">{workspace.name}</span>
+                      <span className="sidebar-project__sub t-truncate">
+                        {workspace.subject.split(" · ")[0]}
+                      </span>
+                    </span>
+                  </button>
+                  <span className="sidebar-project__days">
+                    {days < 0 ? `${Math.abs(days)}d late` : `${days}d`}
+                  </span>
+                  <Menu>
+                    <MenuTrigger asChild>
+                      <IconButton
+                        label={`Actions for ${workspace.name}`}
+                        size="sm"
+                        className="sidebar-project__more"
+                      >
+                        <Icon name="more" size={13} />
+                      </IconButton>
+                    </MenuTrigger>
+                    <MenuContent align="end" side="right" sideOffset={6}>
+                      <MenuItem onSelect={() => openProject(workspace.id)}>
+                        <Icon name="folder" size={14} /> Open project
+                      </MenuItem>
+                      <MenuItem
+                        onSelect={() => {
+                          void navigator.clipboard.writeText(inviteUrl(workspace.code));
+                          toast.success("Invite link copied");
+                        }}
+                      >
+                        <Icon name="link" size={14} /> Copy invite link
+                      </MenuItem>
+                      <MenuItem
+                        onSelect={() => {
+                          void navigator.clipboard.writeText(workspace.code);
+                          toast.success("Join code copied");
+                        }}
+                      >
+                        <Icon name="file" size={14} /> Copy join code
+                      </MenuItem>
+                    </MenuContent>
+                  </Menu>
+                </div>
+              );
+            })}
+            {!visibleWorkspaces.length ? (
+              <div className="sidebar__empty">No matching projects</div>
+            ) : null}
+
+            <hr className="sidebar__rule" aria-hidden="true" />
+            <SidebarTip compact={prefs.compactSidebar} label="F1 Paddock Blog · f1paddocksl.com">
+              <button
+                type="button"
+                className="row row--tall"
+                aria-current={blogOpen ? "page" : undefined}
+                title="F1 Paddock Blog · f1paddocksl.com"
+                data-label="F1 Paddock Blog"
+                data-smoke="paddock-blog"
+                onClick={() => {
+                  setBlogOpen(true);
+                  setOverview(false);
+                  setSettingsOpen(false);
+                }}
+              >
+                <span className="row__avatar row__avatar--f1">F1</span>
+                <span className="row__text">
+                  <span className="row__title t-truncate">F1 Paddock Blog</span>
+                  <span className="row__sub t-truncate">f1paddocksl.com</span>
+                </span>
+                <span className="row__trailing">Studio</span>
+              </button>
+            </SidebarTip>
+          </div>
         </div>
 
         {repos.length && !prefs.compactSidebar ? (
@@ -723,22 +808,6 @@ export default function App() {
         ) : null}
 
         <div className="sidebar__footer">
-          <div className="sidebar__footer-strands" aria-hidden="true">
-            <Strands
-              colors={["#4f7cff", "#a78bfa", "#f799c6", "#5eead4"]}
-              count={4}
-              speed={0.4}
-              amplitude={1.05}
-              waviness={1}
-              thickness={1.1}
-              glow={1.2}
-              opacity={0.9}
-              glass={false}
-              scale={1.15}
-              interactive={false}
-              clickPulse={false}
-            />
-          </div>
           <Menu>
             <MenuTrigger asChild>
               <button type="button" className="row" data-smoke="account-menu" aria-label="Account menu">
