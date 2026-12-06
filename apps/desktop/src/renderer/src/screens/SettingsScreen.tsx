@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Avatar, Button, Icon, Input, Slider, Switch } from "@pairspace/ui";
+import { Avatar, Button, ConfirmDialog, Icon, Input, Slider, Switch } from "@pairspace/ui";
 import type { AuthUser } from "@pairspace/shared";
 import type { Workspace } from "../lib/hub";
 import { formatLongDate } from "../lib/hub";
@@ -508,6 +508,7 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
   const updates = useUpdates();
   const [page, setPage] = useState<Page>("general");
   const [notifyStatus, setNotifyStatus] = useState<string | null>(null);
+  const [signOutOpen, setSignOutOpen] = useState(false);
   const current = PAGES.find((item) => item.id === page) ?? PAGES[0];
 
   async function testNotification() {
@@ -781,7 +782,7 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
                       <div className="account-card__name">{user.name}</div>
                       <div className="account-card__email t-truncate">{user.email ?? "Signed in"}</div>
                     </div>
-                    <Button size="sm" variant="secondary" onClick={() => void window.pairspace.auth.signOut()}>
+                    <Button size="sm" variant="secondary" onClick={() => setSignOutOpen(true)}>
                       Sign out
                     </Button>
                   </div>
@@ -882,6 +883,19 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
           </div>
         </div>
       </div>
+      <ConfirmDialog
+        open={signOutOpen}
+        onOpenChange={setSignOutOpen}
+        title="Sign out of PairSpace?"
+        description="You can sign back in with GitHub, Google or email. Project files stay on this device."
+        confirmLabel="Sign out"
+        tone="danger"
+        icon={<Icon name="leave" size={17} />}
+        onConfirm={() => {
+          setSignOutOpen(false);
+          void window.pairspace.auth.signOut();
+        }}
+      />
     </div>
   );
 }

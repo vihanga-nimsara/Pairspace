@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 400" width="512" height="400" fill="none">
+  <defs>
+    <linearGradient id="cone" x1="150" y1="340" x2="390" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#b31622"/>
+      <stop offset=".45" stop-color="#e12a37"/>
+      <stop offset=".78" stop-color="#f74a54"/>
+      <stop offset="1" stop-color="#c11b28"/>
+    </linearGradient>
+    <linearGradient id="coneShade" x1="120" y1="360" x2="460" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#000000" stop-opacity=".32"/>
+      <stop offset=".55" stop-color="#000000" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="fur" x1="90" y1="300" x2="430" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".42" stop-color="#f6f7fb"/>
+      <stop offset=".75" stop-color="#e4e7ef"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+    <radialGradient id="pom" cx="0" cy="0" r="1" gradientTransform="translate(368 50) rotate(52) scale(62)">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".6" stop-color="#f3f5fa"/>
+      <stop offset="1" stop-color="#d7dbe6"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(256 210) rotate(90) scale(210)">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+  </defs>
+
+  <ellipse cx="258" cy="228" rx="190" ry="170" fill="url(#glow)"/>
+
+  <!-- Cone -->
+  <path
+    d="M132 330c13-55 43-112 88-157 37-37 86-72 133-91 12-5 25-6 31 5 6 10-1 23-9 33-45 59-91 116-115 226-4 18-21 27-38 24-36-6-67-16-90-40Z"
+    fill="url(#cone)"
+  />
+  <path
+    d="M132 330c13-55 43-112 88-157 37-37 86-72 133-91 12-5 25-6 31 5 6 10-1 23-9 33-45 59-91 116-115 226-4 18-21 27-38 24-36-6-67-16-90-40Z"
+    fill="url(#coneShade)"
+  />
+
+  <!-- Cone folds -->
+  <path d="M232 245c-16 34-27 68-32 99" stroke="#9e111d" stroke-opacity=".28" stroke-width="8" stroke-linecap="round"/>
+  <path d="M300 206c-20 36-34 74-41 111" stroke="#ffffff" stroke-opacity=".14" stroke-width="6" stroke-linecap="round"/>
+  <path d="M344 120c-24 25-47 52-67 82" stroke="#ffffff" stroke-opacity=".18" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- Pompom -->
+  <circle cx="370" cy="52" r="54" fill="#7c0c17" opacity=".22" filter="url(#soft)"/>
+  <circle cx="370" cy="50" r="52" fill="url(#pom)"/>
+  <circle cx="354" cy="36" r="18" fill="#ffffff" opacity=".75"/>
+  <circle cx="390" cy="62" r="12" fill="#ffffff" opacity=".5"/>
+
+  <!-- Fur brim -->
+  <rect x="82" y="306" width="348" height="76" rx="38" fill="#7c0c17" opacity=".24" filter="url(#soft)"/>
+  <rect x="82" y="300" width="348" height="76" rx="38" fill="url(#fur)"/>
+  <path d="M112 322c60-14 130-20 198-16 36 2 72 8 104 18" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity=".9"/>
+  <path d="M116 350c48 8 100 12 152 10 44-2 86-8 126-18" stroke="#c7ccda" stroke-width="7" stroke-linecap="round" opacity=".42"/>
+  <path d="M348 306c14 4 25 14 30 28" stroke="#000000" stroke-width="6" stroke-linecap="round" opacity=".08"/>
+</svg>

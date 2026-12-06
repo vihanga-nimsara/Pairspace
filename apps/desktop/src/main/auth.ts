@@ -141,6 +141,22 @@ async function persistProviderTokens() {
   }
 }
 
+/**
+ * Remember the OAuth access token the moment the code is exchanged.
+ *
+ * `provider_token` is only present on the exchange response; a later
+ * `getSession()` (or the first refresh after a restart) no longer carries it, so
+ * relying on the auth-state listener alone can lose the GitHub/Gmail connection.
+ */
+async function captureProviderToken(session: Session | null | undefined) {
+  const token = session?.provider_token;
+  if (!token) return;
+  const provider = oauthProvider ?? session.user.app_metadata?.provider;
+  memory.set(provider === "google" ? GOOGLE_TOKEN_KEY : GITHUB_TOKEN_KEY, token);
+  await persistSession();
+  await persistProviderTokens();
+}
+
 const storage = {
   async getItem(key: string) {
     return memory.get(key) ?? null;
@@ -215,6 +231,16 @@ export async function getGoogleToken(): Promise<string | null> {
   if (devUser) return null;
   if (!memory.get(GOOGLE_TOKEN_KEY)) await loadProviderTokens();
   return memory.get(GOOGLE_TOKEN_KEY) ?? null;
+}
+
+/**
+ * Drop a provider token that the provider has rejected, so the UI can offer a
+ * clean reconnect instead of retrying a dead credential on every poll.
+ */
+export async function clearProviderToken(provider: "github" | "google") {
+  memory.delete(provider === "google" ? GOOGLE_TOKEN_KEY : GITHUB_TOKEN_KEY);
+  await persistSession();
+  await persistProviderTokens();
 }
 
 export function onAuthState(listener: (state: AuthState) => void) {
@@ -354,6 +380,13 @@ export async function initAuth() {
 async function doInit() {
   await loadSession();
   await loadProviderTokens();
+
+  // Heal installs where the token was saved inside session.bin but the dedicated
+  // provider file was never written; GitHub/Gmail then lost the connection on
+  // the next launch.
+  if (memory.get(GITHUB_TOKEN_KEY) || memory.get(GOOGLE_TOKEN_KEY)) {
+    await persistProviderTokens();
+  }
 
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     emit({ status: "unconfigured" });
@@ -502,7 +535,11 @@ async function openOAuth(url: string, provider: AuthProvider): Promise<SignInRes
       return;
     }
 
-    const { error: exchangeError } = await client!.auth.exchangeCodeForSession(code);
+    const { data: exchanged, error: exchangeError } =
+      await client!.auth.exchangeCodeForSession(code);
+    if (!exchangeError) {
+      await captureProviderToken(exchanged.session as Session | null);
+    }
     finish(exchangeError ? { ok: false, error: exchangeError.message } : { ok: true });
   });
 

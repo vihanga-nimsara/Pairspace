@@ -87,6 +87,17 @@ app.whenReady().then(async () => {
   await win.loadFile(path.join(outDir, "renderer/index.html"));
   await wait(1000);
 
+  // The launch scene overlays the shell; skip it so the rest of the checks hit
+  // the app underneath.
+  const intro = {
+    shown: await exec(`!!document.querySelector('[data-smoke="intro"]')`),
+    skipped: false,
+  };
+  if (intro.shown) {
+    intro.skipped = await click('[data-smoke="intro-skip"]');
+    await wait(700);
+  }
+
   const info = await exec(`({
     bridge: !!window.pairspace,
     auth: !!window.pairspace && typeof window.pairspace.auth.getState === "function",
@@ -103,7 +114,7 @@ app.whenReady().then(async () => {
   const auth = await exec(`window.pairspace.auth.getState().then((s) => ({ status: s.status, reason: s.reason ?? null, devAuth: s.devAuth === true }))`);
   const authStatus = auth.status;
 
-  console.log(JSON.stringify({ ...info, auth }, null, 2));
+  console.log(JSON.stringify({ ...info, auth, intro }, null, 2));
 
   fs.writeFileSync(path.join(outDir, "smoke.png"), (await win.webContents.capturePage()).toPNG());
 

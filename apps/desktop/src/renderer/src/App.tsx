@@ -5,6 +5,7 @@ import {
   Avatar,
   Badge,
   Button,
+  ConfirmDialog,
   Dialog,
   DialogClose,
   DialogContent,
@@ -27,6 +28,7 @@ import { AuthScreen } from "./screens/AuthScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { TitleBar } from "./components/TitleBar";
 import { UpdateBanner } from "./components/UpdateBanner";
+import { StayPicker } from "./components/StayPicker";
 import { useAuth } from "./lib/use-auth";
 import { usePreferences } from "./lib/use-preferences";
 import { useDemoHub, useSupabaseHub } from "./lib/use-supabase-hub";
@@ -142,6 +144,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [newWorkspaceOpen, setNewWorkspaceOpen] = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinCode, setJoinCode] = useState("");
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -462,7 +465,7 @@ export default function App() {
             },
             onNotifications: () => setNotificationsOpen(true),
             onSettings: () => openSettings(),
-            onSignOut: () => void window.pairspace.auth.signOut(),
+            onSignOut: () => setSignOutOpen(true),
             unread: notifications.length,
           }}
         />
@@ -760,7 +763,7 @@ export default function App() {
               <MenuItem data-smoke="settings-item" onSelect={() => openSettings()}>
                 <Icon name="settings" size={14} /> Settings
               </MenuItem>
-              <MenuItem onSelect={() => void window.pairspace.auth.signOut()}>
+              <MenuItem onSelect={() => setSignOutOpen(true)}>
                 <Icon name="leave" size={14} /> Sign out
               </MenuItem>
             </MenuContent>
@@ -829,7 +832,7 @@ export default function App() {
                       <Icon name="settings" size={14} /> Settings
                     </MenuItem>
                     <MenuSeparator />
-                    <MenuItem danger onSelect={() => void window.pairspace.auth.signOut()}>
+                    <MenuItem danger onSelect={() => setSignOutOpen(true)}>
                       Sign out
                     </MenuItem>
                   </MenuContent>
@@ -1116,6 +1119,19 @@ export default function App() {
         </DialogContent>
       </Dialog>
       <UpdateBanner />
+      <ConfirmDialog
+        open={signOutOpen}
+        onOpenChange={setSignOutOpen}
+        title="Sign out of PairSpace?"
+        description="You can sign back in with GitHub, Google or email. Project files stay on this device."
+        confirmLabel="Sign out"
+        tone="danger"
+        icon={<Icon name="leave" size={17} />}
+        onConfirm={() => {
+          setSignOutOpen(false);
+          void window.pairspace.auth.signOut();
+        }}
+      />
     </AppShell>
       </div>
       </ErrorBoundary>
@@ -1207,10 +1223,10 @@ function NewWorkspaceDialog({
               onChange={(event) => setSubject(event.target.value)}
             />
           </label>
-          <label className="field">
+          <div className="field">
             <span className="field__label">Deadline</span>
-            <Input type="date" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
-          </label>
+            <StayPicker value={deadline} onChange={setDeadline} label="Deadline" />
+          </div>
         </div>
       </DialogContent>
     </Dialog>

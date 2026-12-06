@@ -1,0 +1,314 @@
+/* =============================================================================
+   LAUNCH INTRO
+   The square mark with a Santa hat. No wordmark, no copy.
+============================================================================= */
+
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(120% 85% at 50% 0%, rgba(59, 92, 246, 0.16) 0%, transparent 58%),
+    radial-gradient(90% 70% at 50% 100%, rgba(180, 24, 42, 0.12) 0%, transparent 62%),
+    #050507;
+  opacity: 1;
+  transition: opacity 440ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.intro[data-leaving="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.intro__stage {
+  width: min(48vh, 460px);
+  aspect-ratio: 1;
+  max-width: calc(100vw - 120px);
+}
+
+.intro__skip {
+  position: fixed;
+  right: 18px;
+  bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease;
+}
+
+.intro__skip:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+.intro__skip:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+/* =============================================================================
+   STAY PICKER
+   KokonutUI stay-picker language for a single deadline date.
+============================================================================= */
+
+.stay {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border-weak);
+  border-radius: var(--radius-lg);
+  background: var(--surface-inset);
+  user-select: none;
+}
+
+.stay__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.stay__month-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.stay__month {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.stay__nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stay__nav button {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-weak);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.stay__nav button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.stay__nav button:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -1px;
+}
+
+.stay__weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-disabled);
+}
+
+.stay__weekdays span {
+  padding: 4px 0;
+}
+
+.stay__page {
+  position: relative;
+}
+
+.stay__grid {
+  position: relative;
+  width: 100%;
+}
+
+.stay__day {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--text-weak);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.stay__day-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-pill);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.stay__day:hover:not([data-disabled]) .stay__day-face {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.stay__day[data-disabled] {
+  color: var(--text-disabled);
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.stay__day[data-today] .stay__day-num {
+  color: var(--accent-text);
+  font-weight: 620;
+}
+
+.stay__day[data-selected] .stay__day-num {
+  position: relative;
+  z-index: 1;
+  color: #fff;
+  font-weight: 600;
+}
+
+.stay__day:focus-visible {
+  outline: none;
+}
+
+.stay__day:focus-visible .stay__day-face {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 1px;
+}
+
+.stay__day-num {
+  position: relative;
+  z-index: 1;
+}
+
+.stay__pill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  box-shadow: 0 4px 14px rgba(59, 92, 246, 0.38);
+}
+
+.stay__status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+  border-top: 1px solid var(--border-weaker);
+  font-size: 12px;
+  color: var(--text-weak);
+}
+
+.stay__status svg {
+  color: var(--text-disabled);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro {
+    transition: none;
+  }
+}
+
+/* =============================================================================
+   ALERT DIALOG
+   ReUI-style confirmation: icon, title, description, cancel + action.
+============================================================================= */
+
+.alert-dialog {
+  position: fixed;
+  z-index: 61;
+  left: 50%;
+  top: 50%;
+  width: min(420px, calc(100vw - 32px));
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--border-weak);
+  border-radius: 14px;
+  background: var(--surface-float);
+  box-shadow: var(--elevation-overlay);
+  animation: dialog-in var(--duration-base) var(--ease-out);
+}
+
+.alert-dialog__head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.alert-dialog__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--surface-active);
+  color: var(--text);
+}
+
+.alert-dialog[data-tone="danger"] .alert-dialog__icon {
+  background: rgba(224, 62, 62, 0.14);
+  color: #ff8f8f;
+}
+
+.alert-dialog__title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 21px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.alert-dialog__desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--text-weak);
+}
+
+.alert-dialog__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}

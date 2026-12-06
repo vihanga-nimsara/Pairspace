@@ -51,6 +51,7 @@ export {
   DialogTrigger,
   type DialogContentProps,
 } from "./components/Dialog";
+export { ConfirmDialog, type ConfirmDialogProps } from "./components/AlertDialog";
 
 export {
   AppShell,

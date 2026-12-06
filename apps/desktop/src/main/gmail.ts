@@ -6,7 +6,7 @@ import type {
   GmailResult,
 } from "@pairspace/shared";
 import { createHash } from "node:crypto";
-import { getGoogleToken } from "./auth";
+import { clearProviderToken, getGoogleToken } from "./auth";
 
 /* -----------------------------------------------------------------------------
    Gmail
@@ -297,7 +297,10 @@ async function fetchInbox(token: string): Promise<GmailResult<GmailInbox>> {
   } catch {
     return { ok: false, error: "Could not reach Gmail. Check the connection and try again." };
   }
-  if (!listRes.ok) return { ok: false, error: await describeError(listRes.status) };
+  if (!listRes.ok) {
+    if (listRes.status === 401) await clearProviderToken("google");
+    return { ok: false, error: await describeError(listRes.status) };
+  }
 
   const list = (await listRes.json()) as { messages?: { id: string }[] };
   const ids = (list.messages ?? []).slice(0, 20).map((item) => item.id);
@@ -360,7 +363,10 @@ export async function loadGmailMessage(id: string): Promise<GmailResult<GmailMes
   } catch {
     return { ok: false, error: "Could not reach Gmail. Check the connection and try again." };
   }
-  if (!res.ok) return { ok: false, error: await describeError(res.status) };
+  if (!res.ok) {
+    if (res.status === 401) await clearProviderToken("google");
+    return { ok: false, error: await describeError(res.status) };
+  }
 
   const row = (await res.json()) as GmailApiMessage;
   const summary = toSummary(row);
@@ -423,7 +429,10 @@ export async function sendGmail(input: {
   } catch {
     return { ok: false, error: "Could not reach Gmail. Check the connection and try again." };
   }
-  if (!res.ok) return { ok: false, error: await describeError(res.status) };
+  if (!res.ok) {
+    if (res.status === 401) await clearProviderToken("google");
+    return { ok: false, error: await describeError(res.status) };
+  }
 
   const data = (await res.json()) as { id?: string };
   cache = null;

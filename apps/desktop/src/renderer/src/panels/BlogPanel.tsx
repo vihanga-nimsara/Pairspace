@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type {
   PaddockInput,
   PaddockPost,
@@ -8,6 +8,7 @@ import type {
 import {
   Badge,
   Button,
+  ConfirmDialog,
   Dialog,
   DialogClose,
   DialogContent,
@@ -275,23 +276,53 @@ function Studio({
   const [teamEmail, setTeamEmail] = useState("");
   const [teamRole, setTeamRole] = useState<"editor" | "admin">("editor");
   const [teamBusy, setTeamBusy] = useState(false);
+  const [ask, setAsk] = useState<{
+    title: string;
+    description?: string;
+    confirmLabel: string;
+    tone?: "default" | "danger";
+    icon: ReactNode;
+  } | null>(null);
+  const askResolve = useRef<((ok: boolean) => void) | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const dirty = Boolean(draft) && signature(draft) !== saved;
+
+  const askConfirm = useCallback(
+    (options: NonNullable<typeof ask>) =>
+      new Promise<boolean>((resolve) => {
+        askResolve.current = resolve;
+        setAsk(options);
+      }),
+    [],
+  );
+
+  const answerAsk = useCallback((ok: boolean) => {
+    const resolve = askResolve.current;
+    askResolve.current = null;
+    setAsk(null);
+    resolve?.(ok);
+  }, []);
 
   const patch = useCallback((changes: Partial<Draft>) => {
     setDraft((current) => (current ? { ...current, ...changes } : current));
   }, []);
 
-  const confirmDiscard = useCallback(() => {
+  const confirmDiscard = useCallback(async () => {
     if (!dirty) return true;
-    return window.confirm("Discard the unsaved changes to this post?");
-  }, [dirty]);
+    return askConfirm({
+      title: "Discard changes?",
+      description: "This post has edits that were not saved. Leaving now loses them.",
+      confirmLabel: "Discard",
+      tone: "danger",
+      icon: <Icon name="file" size={17} />,
+    });
+  }, [askConfirm, dirty]);
 
   const selectPost = useCallback(
-    (post: PaddockPost) => {
+    async (post: PaddockPost) => {
       if (draft?.id === post.id && !dirty) return;
-      if (!confirmDiscard()) return;
+      if (!(await confirmDiscard())) return;
       const next = toDraft(post);
       setDraft(next);
       setSaved(signature(next));
@@ -300,8 +331,8 @@ function Studio({
     [confirmDiscard, dirty, draft?.id],
   );
 
-  const newPost = useCallback(() => {
-    if (!confirmDiscard()) return;
+  const newPost = useCallback(async () => {
+    if (!(await confirmDiscard())) return;
     const next = blankDraft();
     setDraft(next);
     setSaved(signature(next));
@@ -361,14 +392,21 @@ function Studio({
   const remove = useCallback(async () => {
     if (!draft?.id || deleting) return;
     if (!admin && draft.published) return;
-    if (!window.confirm(`Delete “${draft.title || "Untitled"}”? This cannot be undone.`)) return;
+    const confirmed = await askConfirm({
+      title: `Delete “${draft.title || "Untitled"}”?`,
+      description: "This post will be removed from the studio and the website. This cannot be undone.",
+      confirmLabel: "Delete post",
+      tone: "danger",
+      icon: <Icon name="trash" size={17} />,
+    });
+    if (!confirmed) return;
     setDeleting(true);
     const ok = await paddock.remove(draft.id);
     setDeleting(false);
     if (!ok) return;
     setDraft(null);
     setSaved("");
-  }, [admin, deleting, draft?.id, draft?.published, draft?.title, paddock]);
+  }, [admin, askConfirm, deleting, draft?.id, draft?.published, draft?.title, paddock]);
 
   const sendBack = useCallback(async () => {
     if (!draft) return;
@@ -1182,6 +1220,19 @@ function Studio({
           </div>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(ask)}
+        onOpenChange={(open) => {
+          if (!open) answerAsk(false);
+        }}
+        title={ask?.title ?? ""}
+        description={ask?.description}
+        confirmLabel={ask?.confirmLabel}
+        tone={ask?.tone}
+        icon={ask?.icon}
+        onConfirm={() => answerAsk(true)}
+      />
     </div>
   );
 }

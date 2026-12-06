@@ -8,7 +8,7 @@ import type {
   GithubRepoDetailResult,
   GithubRepoSummary,
 } from "@pairspace/shared";
-import { getGithubToken } from "./auth";
+import { clearProviderToken, getGithubToken } from "./auth";
 
 /* -----------------------------------------------------------------------------
    GitHub evidence
@@ -267,9 +267,11 @@ async function fetchActivity(token: string): Promise<GithubActivityResult> {
     return { ok: false, error: "Could not reach GitHub. Check the connection and try again." };
   }
   if (userRes.status === 401) {
+    await clearProviderToken("github");
     return { ok: false, error: "Your GitHub session expired. Sign in with GitHub again." };
   }
   if (!userRes.ok) {
+    if (userRes.status === 401) await clearProviderToken("github");
     return { ok: false, error: `GitHub returned ${userRes.status}. Try again in a moment.` };
   }
 
@@ -427,6 +429,7 @@ export async function loadRepoCommits(
   }
 
   if (repoRes.status === 401) {
+    await clearProviderToken("github");
     return { ok: false, error: "Your GitHub session expired. Sign in with GitHub again." };
   }
   if (repoRes.status === 404) {
