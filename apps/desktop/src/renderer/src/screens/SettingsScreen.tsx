@@ -9,6 +9,11 @@ import {
   Badge,
   Button,
   ConfirmDialog,
+  Frame,
+  FrameDescription,
+  FrameHeader,
+  FramePanel,
+  FrameTitle,
   Icon,
   Input,
   Slider,
@@ -845,8 +850,15 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
                   </div>
                 </section>
 
-                <section>
-                  <div className="settings__section-title">Gmail automatic refresh</div>
+                <Frame className="settings__frame">
+                  <FramePanel>
+                  <FrameHeader>
+                    <FrameTitle>Gmail automatic refresh</FrameTitle>
+                    <FrameDescription>
+                      PairSpace renews the Google access token on this device before Gmail
+                      asks you to reconnect.
+                    </FrameDescription>
+                  </FrameHeader>
                   <Alert
                     variant={gmailStatus?.ready ? "success" : "info"}
                     className="settings__alert"
@@ -855,12 +867,12 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
                     <AlertTitle>
                       {gmailStatus?.ready
                         ? "Gmail stays connected"
-                        : "Gmail tokens last about an hour"}
+                        : "Automatic refresh is off"}
                     </AlertTitle>
                     <AlertDescription>
                       {gmailStatus?.ready
-                        ? "PairSpace renews the Google access token on this device before it expires."
-                        : "Save the Google OAuth client secret once and PairSpace renews Gmail silently instead of asking you to reconnect."}
+                        ? "Client secret and refresh token are stored encrypted on this device."
+                        : "Save the client secret once, then reconnect Gmail so a refresh token is captured."}
                     </AlertDescription>
                   </Alert>
 
@@ -925,7 +937,8 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
                     client <code style={{ wordBreak: "break-all" }}>{gmailStatus ? gmailStatus.clientId : "…"}</code>.
                     The secret never leaves this device and is encrypted with the OS keychain.
                   </p>
-                </section>
+                  </FramePanel>
+                </Frame>
 
                 <section>
                   <div className="settings__section-title">This project</div>

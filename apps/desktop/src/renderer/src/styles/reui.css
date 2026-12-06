@@ -202,6 +202,227 @@
   flex: 1;
 }
 
+/* ---- Frame ---------------------------------------------------------------- */
+
+.frame {
+  --frame-radius: var(--radius-lg);
+  --frame-px: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--frame-px);
+  padding: var(--frame-px);
+  border: 1px solid var(--border-weaker);
+  border-radius: var(--frame-radius);
+  background: var(--surface-inset);
+}
+
+.frame--sm { --frame-px: 4px; }
+.frame--default { --frame-px: 6px; }
+.frame--lg { --frame-px: 10px; }
+
+.frame--ghost {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.frame--stacked {
+  gap: 0;
+}
+
+.frame__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: calc(var(--frame-radius) - var(--frame-px) - 1px);
+  background: var(--surface-raised);
+}
+
+.frame--ghost .frame__panel {
+  background: transparent;
+}
+
+.frame--stacked .frame__panel {
+  border-radius: 0;
+}
+
+.frame--stacked .frame__panel:first-child {
+  border-radius: calc(var(--frame-radius) - var(--frame-px) - 1px)
+    calc(var(--frame-radius) - var(--frame-px) - 1px) 0 0;
+}
+
+.frame--stacked .frame__panel:last-child {
+  border-radius: 0 0 calc(var(--frame-radius) - var(--frame-px) - 1px)
+    calc(var(--frame-radius) - var(--frame-px) - 1px);
+}
+
+.frame--stacked .frame__panel + .frame__panel {
+  border-top: 1px solid var(--border-weaker);
+}
+
+.frame__header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.frame__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.frame__desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--text-weak);
+}
+
+.frame__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.settings__frame {
+  margin-bottom: 20px;
+}
+
+/* ---- Time picker ---------------------------------------------------------- */
+
+.time-picker {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.time-picker__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.time-picker__trigger:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-raised-hover);
+}
+
+.time-picker__trigger:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 1px;
+}
+
+.time-picker__trigger svg {
+  color: var(--text-weak);
+}
+
+.time-picker__panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 174px;
+  padding: 8px;
+  border: 1px solid var(--border-weak);
+  border-radius: var(--radius-lg);
+  background: var(--surface-float);
+  box-shadow: var(--elevation-floating);
+}
+
+.time-picker__columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  height: 180px;
+}
+
+.time-picker__col {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.time-picker__option {
+  flex: 0 0 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-weak);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.time-picker__option:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.time-picker__option[aria-selected="true"] {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 560;
+}
+
+.time-picker__footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-weaker);
+}
+
+.time-picker__footer button {
+  height: 24px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-weak);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.time-picker__footer button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.time-picker__footer .time-picker__ok {
+  margin-left: auto;
+  background: var(--accent);
+  color: #fff;
+}
+
+.time-picker__footer .time-picker__ok:hover {
+  background: var(--accent-hover);
+  color: #fff;
+}
+
 /* ---- Toast ---------------------------------------------------------------- */
 .ps-toast {
   border: 1px solid var(--border-weak) !important;

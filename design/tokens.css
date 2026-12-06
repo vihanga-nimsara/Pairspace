@@ -5815,6 +5815,18 @@ html[data-reduce-motion="true"] .kt-track {
   background: var(--accent-solid);
   color: #ffffff;
 }
+.meet-cal__time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+}
+.meet-cal__time-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-weak);
+}
 
 /* Meeting team selector */
 .meet-team {

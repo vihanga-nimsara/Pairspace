@@ -27,6 +27,7 @@ export {
 } from "./components/Alert";
 export { IconTile, type IconTileProps } from "./components/IconTile";
 export { OTPInput, type OTPInputProps } from "./components/OTPInput";
+export { TimePicker, type TimePickerProps } from "./components/TimePicker";
 export { Avatar, Presence, type AvatarProps, type PresenceState } from "./components/Avatar";
 export { Input, SearchField, type InputProps, type SearchFieldProps } from "./components/Input";
 export { Select, type SelectProps, type SelectOption } from "./components/Select";
@@ -62,6 +63,15 @@ export {
   type DialogContentProps,
 } from "./components/Dialog";
 export { ConfirmDialog, type ConfirmDialogProps } from "./components/AlertDialog";
+export {
+  Frame,
+  FrameDescription,
+  FrameFooter,
+  FrameHeader,
+  FramePanel,
+  FrameTitle,
+  type FrameProps,
+} from "./components/Frame";
 
 export {
   AppShell,

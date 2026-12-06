@@ -1,26 +1,46 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@pairspace/ui";
 import logoSquare from "../assets/logo.png";
-import santaHat from "../assets/santa-hat.svg";
-import { SantaHatLogo } from "./SantaHatLogo";
+import { GlassIconReveal } from "./GlassReveal";
+
+const REVEAL_MS = 3400;
+const FALLBACK_MS = 8000;
 
 /**
- * The launch scene: the square mark with a Santa hat dropping onto it.
- * No wordmark or copy is shown; the logo is the whole screen.
+ * The launch scene: the square mark held in a glass tile, bent into colour at
+ * the rim, then released. The timer starts when the reveal is ready, so slow
+ * GPUs still see the whole sequence. No wordmark or copy is shown.
  */
 export function AppIntro({ onDone }: { onDone: () => void }) {
   const [leaving, setLeaving] = useState(false);
   const doneRef = useRef(false);
+  const timerRef = useRef<number | null>(null);
+
+  const clearTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
 
   const finish = useCallback(() => {
     if (doneRef.current) return;
     doneRef.current = true;
+    clearTimer();
     setLeaving(true);
     window.setTimeout(onDone, 460);
-  }, [onDone]);
+  }, [clearTimer, onDone]);
+
+  const start = useCallback(
+    (delay: number) => {
+      clearTimer();
+      timerRef.current = window.setTimeout(finish, delay);
+    },
+    [clearTimer, finish],
+  );
 
   useEffect(() => {
-    const timer = window.setTimeout(finish, 3800);
+    start(FALLBACK_MS);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" || event.key === "Enter" || event.key === " ") {
         event.preventDefault();
@@ -29,33 +49,33 @@ export function AppIntro({ onDone }: { onDone: () => void }) {
     };
     window.addEventListener("keydown", onKey);
     return () => {
-      window.clearTimeout(timer);
+      clearTimer();
       window.removeEventListener("keydown", onKey);
     };
-  }, [finish]);
+  }, [clearTimer, finish, start]);
 
   return (
     <div className="intro" data-leaving={leaving ? "true" : undefined} data-smoke="intro">
-      <div className="intro__stage">
-        <SantaHatLogo
-          src={logoSquare}
-          hat={santaHat}
-          alt="PairSpace"
-          logoSize={0.42}
-          logoX={0.5}
-          logoBase={0.72}
-          hatWidth={0.46}
-          hatAnchor={[0.5, 0.985]}
-          hatRotate={4}
-          snow={1.15}
-          wind={10}
-          speed={1}
-          delay={0.15}
-          ground
-          glint
-          actionLabel="Toss the Santa hat"
-        />
-      </div>
+      <GlassIconReveal
+        logo={logoSquare}
+        label="PairSpace"
+        look="dark"
+        background="#050507"
+        plateColor="#050507"
+        originalColors
+        iconPlate={false}
+        keepPlate={false}
+        loop={false}
+        tileSize={360}
+        logoScale={0.62}
+        finalScale={0.86}
+        speed={1}
+        hold={0.6}
+        tuning={{ present: 1.4, glide: 1.6, dispersion: 0.9 }}
+        className="intro__stage"
+        style={{ position: "absolute", inset: 0 }}
+        onReady={() => start(REVEAL_MS)}
+      />
       <button type="button" className="intro__skip" data-smoke="intro-skip" onClick={finish}>
         <Icon name="x" size={12} />
         Skip

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Icon } from "@pairspace/ui";
+import { Icon, TimePicker } from "@pairspace/ui";
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const MONTHS = [
@@ -16,8 +16,6 @@ const MONTHS = [
   "November",
   "December",
 ];
-const TIMES = ["09:00", "11:00", "14:00", "16:00", "18:00"];
-
 const pad = (value: number) => String(value).padStart(2, "0");
 
 function parse(value: string) {
@@ -132,18 +130,13 @@ export function MeetingCalendar({
         )}
       </div>
 
-      <div className="meet-cal__times" role="group" aria-label="Meeting time">
-        {TIMES.map((time) => (
-          <button
-            key={time}
-            type="button"
-            className="meet-cal__time"
-            data-selected={selected.time === time ? "true" : undefined}
-            onClick={() => chooseTime(time)}
-          >
-            {time}
-          </button>
-        ))}
+      <div className="meet-cal__time-row">
+        <span className="meet-cal__time-label">Time</span>
+        <TimePicker
+          value={selected.time}
+          minuteStep={5}
+          onValueChange={(time) => chooseTime(time ?? "14:00")}
+        />
       </div>
     </div>
   );
