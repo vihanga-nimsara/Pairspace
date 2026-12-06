@@ -26,6 +26,7 @@ export {
   type GmailMessage,
   type GmailMessageSummary,
   type GmailResult,
+  type GmailRefreshStatus,
   type PairSpaceBridge,
   type PaddockInput,
   type PaddockPost,

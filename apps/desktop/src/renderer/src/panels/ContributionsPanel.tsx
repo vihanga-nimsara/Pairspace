@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import {
   Avatar,
   Badge,
@@ -154,7 +155,7 @@ function GithubSection({
               : "Commits become evidence you can point at in the report."}
           </div>
         </div>
-        {repo ? <Badge tone="live" className="badge--dot">Connected</Badge> : null}
+        {repo ? <Badge tone="success-light" className="badge--dot">Connected</Badge> : null}
         <Button size="sm" variant="secondary" data-smoke="github-connect" onClick={onConnect}>
           {repo ? "Change" : "Connect repository"}
         </Button>
@@ -394,6 +395,9 @@ export function ContributionsPanel({
         size: "S",
       });
       added += 1;
+    }
+    if (added) {
+      toast.success(`${added} GitHub ${added === 1 ? "item" : "items"} added to To do`);
     }
     return added;
   };

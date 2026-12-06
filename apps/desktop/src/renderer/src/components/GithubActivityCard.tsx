@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { Badge, Button, Icon } from "@pairspace/ui";
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Icon,
+  IconTile,
+} from "@pairspace/ui";
 import type { GithubActivity } from "@pairspace/shared";
 import { CalendarHeatmap, type CalendarDay } from "./CalendarHeatmap";
 import { timeAgo } from "../lib/hub";
@@ -46,9 +55,9 @@ export function GithubActivityCard({
     if (!enabled && !sample) {
       return (
         <div className="gh-activity gh-activity--empty">
-          <span className="gh-activity__mark">
+          <IconTile variant="elevated" size="default">
             <Icon name="github" size={20} />
-          </span>
+          </IconTile>
           <div style={{ minWidth: 0 }}>
             <div className="gh-activity__title">Import your GitHub activity</div>
             <div className="t-caption">
@@ -66,34 +75,34 @@ export function GithubActivityCard({
 
     if (status === "error") {
       return (
-        <div className="gh-activity gh-activity--empty">
-          <span className="gh-activity__mark">
-            <Icon name={needsGithub ? "github" : "alert"} size={20} />
-          </span>
-          <div style={{ minWidth: 0 }}>
-            <div className="gh-activity__title">
-              {needsGithub ? "Connect GitHub to import activity" : "GitHub activity unavailable"}
-            </div>
-            <div className="t-caption">{error ?? "GitHub did not answer. Try again in a moment."}</div>
-          </div>
-          {needsGithub && onConnect ? (
-            <Button size="sm" leading={<Icon name="github" size={13} />} onClick={onConnect}>
-              Connect GitHub
-            </Button>
-          ) : onRefresh ? (
-            <Button size="sm" variant="secondary" onClick={() => void onRefresh()}>
-              Try again
-            </Button>
-          ) : null}
-        </div>
+        <Alert variant={needsGithub ? "warning" : "destructive"} className="gh-alert">
+          <Icon name={needsGithub ? "github" : "alert"} size={15} />
+          <AlertTitle>
+            {needsGithub ? "Connect GitHub to import activity" : "GitHub activity unavailable"}
+          </AlertTitle>
+          <AlertDescription>
+            {error ?? "GitHub did not answer. Try again in a moment."}
+          </AlertDescription>
+          <AlertAction>
+            {needsGithub && onConnect ? (
+              <Button size="sm" leading={<Icon name="github" size={13} />} onClick={onConnect}>
+                Connect GitHub
+              </Button>
+            ) : onRefresh ? (
+              <Button size="sm" variant="secondary" onClick={() => void onRefresh()}>
+                Try again
+              </Button>
+            ) : null}
+          </AlertAction>
+        </Alert>
       );
     }
 
     return (
       <div className="gh-activity gh-activity--empty">
-        <span className="gh-activity__mark">
+        <IconTile variant="elevated" size="default">
           <Icon name="github" size={20} />
-        </span>
+        </IconTile>
         <div>
           <div className="gh-activity__title">Loading GitHub evidence…</div>
           <div className="t-caption">Reading repositories, commits and the contribution calendar.</div>
@@ -139,9 +148,9 @@ export function GithubActivityCard({
   return (
     <section className="gh-activity" data-smoke="github-activity">
       <header className="gh-activity__head">
-        <span className="gh-activity__mark">
-          <Icon name="github" size={18} />
-        </span>
+        <IconTile variant="soft" size="sm">
+          <Icon name="github" size={16} />
+        </IconTile>
         <div className="gh-activity__identity">
           <div className="gh-activity__title">
             @{activity.login}

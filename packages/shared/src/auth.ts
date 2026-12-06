@@ -207,6 +207,17 @@ export type AuthState =
 
 export type SignInResult = { ok: true } | { ok: false; error: string };
 
+/** Local Gmail refresh configuration: Google OAuth client + stored refresh token. */
+export type GmailRefreshStatus = {
+  /** A Google OAuth client secret is stored on this device. */
+  configured: boolean;
+  /** A provider refresh token was captured at sign-in. */
+  hasRefreshToken: boolean;
+  /** Both are present, so Gmail can refresh without a reconnect. */
+  ready: boolean;
+  clientId: string;
+};
+
 /* -----------------------------------------------------------------------------
    Window chrome contract (frameless window, custom titlebar)
 ----------------------------------------------------------------------------- */
@@ -240,6 +251,11 @@ export type PairSpaceBridge = {
     connectGoogle(): Promise<SignInResult>;
     /** Link a GitHub identity to the signed-in account without switching users. */
     connectGithub(): Promise<SignInResult>;
+    /** Whether Gmail can refresh its access token without a reconnect. */
+    gmailRefreshStatus(): Promise<GmailRefreshStatus>;
+    /** Store the Google OAuth client secret on this device (encrypted). */
+    setGmailClientSecret(secret: string): Promise<SignInResult>;
+    clearGmailClientSecret(): Promise<void>;
     signInWithEmail(email: string): Promise<SignInResult>;
     verifyEmailCode(email: string, token: string): Promise<SignInResult>;
     /** Placeholder credentials + unpackaged build only. No Supabase session. */

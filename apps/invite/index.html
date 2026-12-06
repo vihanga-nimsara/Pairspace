@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>PairSpace — group projects, without the group-chat chaos</title>
+    <meta
+      name="description"
+      content="PairSpace is a desktop group project hub for boards, files, chat, meetings and contribution records."
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #050505;
+        --panel: #101010;
+        --line: #2a2a2a;
+        --line-soft: #1f1f1f;
+        --text: #ededed;
+        --muted: #a1a1a6;
+        --faint: #7a7a7a;
+        --green: #7ee787;
+        --green-dot: #3ddc84;
+        --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      }
+      * { box-sizing: border-box; }
+      html, body { min-height: 100%; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 32px 24px;
+        background:
+          radial-gradient(circle at 18% 0%, rgba(20, 54, 31, 0.9) 0%, transparent 46%),
+          radial-gradient(circle at 85% 100%, rgba(59, 92, 246, 0.16) 0%, transparent 52%),
+          var(--bg);
+        color: var(--text);
+        font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      a { color: inherit; }
+      .shell { width: min(600px, 100%); }
+      .wordmark {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 34px;
+        color: var(--green);
+        font-family: var(--mono);
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 999px;
+        background: var(--green-dot);
+        box-shadow: 0 0 12px var(--green-dot);
+      }
+      .mark {
+        display: inline-grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: #1b8f3a;
+        color: #eaffef;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 23px;
+        font-style: italic;
+        line-height: 1;
+        box-shadow: 0 8px 24px rgba(27, 143, 58, 0.28);
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(34px, 6.6vw, 52px);
+        line-height: 1.04;
+        letter-spacing: -0.035em;
+        font-weight: 640;
+      }
+      .lede {
+        margin: 16px 0 26px;
+        max-width: 50ch;
+        color: var(--muted);
+        font-size: 15.5px;
+        line-height: 1.65;
+      }
+      .lede strong { color: var(--text); font-weight: 600; }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 30px; }
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 42px;
+        padding: 0 18px;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        font-size: 13.5px;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+      }
+      .button--primary { background: #f5f5f5; color: #050505; }
+      .button--primary:hover { background: #fff; }
+      .button--ghost { border-color: #333; background: #181818; color: var(--text); }
+      .button--ghost:hover { border-color: #4a4a4a; background: #202020; }
+      .button--quiet { border-color: #333; color: var(--muted); }
+      .button--quiet:hover { border-color: #4a4a4a; color: var(--text); }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+        padding: 20px;
+        margin-bottom: 18px;
+      }
+      .card__label {
+        margin-bottom: 8px;
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .code {
+        font-family: var(--mono);
+        font-size: clamp(24px, 5vw, 32px);
+        letter-spacing: 0.04em;
+        color: var(--green);
+        word-break: break-all;
+      }
+      .notice {
+        margin: 0 0 20px;
+        padding: 11px 13px;
+        border: 1px solid #3a2a12;
+        border-radius: 9px;
+        background: #1a1408;
+        color: #e3b341;
+        font-size: 12.5px;
+        line-height: 1.55;
+      }
+      .notice[hidden] { display: none; }
+      .steps {
+        margin: 0;
+        padding: 0 0 0 19px;
+        color: #8a8a8a;
+        font-size: 13.5px;
+        line-height: 1.9;
+      }
+      .steps strong { color: var(--text); font-weight: 600; }
+      .footer {
+        margin-top: 38px;
+        padding-top: 18px;
+        border-top: 1px solid var(--line-soft);
+        color: #5c5c5c;
+        font-family: var(--mono);
+        font-size: 11px;
+        line-height: 1.7;
+      }
+      .footer a { color: #8a8a8a; text-decoration: none; }
+      .footer a:hover { color: var(--text); }
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <div class="wordmark">
+        <span class="dot" aria-hidden="true"></span>
+        PairSpace · group projects
+      </div>
+
+      <div class="mark" aria-hidden="true">P</div>
+
+      <h1>Group projects,<br />without the group-chat chaos.</h1>
+      <p class="lede">
+        One desktop hub for the board, shared files, project chat, meetings and the
+        contribution record. Invite your group with a single link.
+      </p>
+
+      <div class="actions">
+        <a class="button button--primary" href="https://github.com/vihanga-nimsara/Pairspace/releases/latest" target="_blank" rel="noreferrer">
+          Download for Windows
+        </a>
+        <a class="button button--ghost" href="https://github.com/vihanga-nimsara/Pairspace/releases/latest" target="_blank" rel="noreferrer">
+          Linux build
+        </a>
+      </div>
+
+      <div class="card">
+        <div class="card__label">How invites work</div>
+        <ol class="steps">
+          <li>Your teammate sends a <strong>join link</strong> like this page.</li>
+          <li>Open the link, then press <strong>Open PairSpace</strong>.</li>
+          <li>The app adds the project to the sidebar automatically.</li>
+        </ol>
+      </div>
+
+      <div class="footer">
+        PairSpace · group projects, without the group-chat chaos<br />
+        <a href="https://github.com/vihanga-nimsara/Pairspace">Source and releases on GitHub</a>
+      </div>
+    </main>
+  </body>
+</html>

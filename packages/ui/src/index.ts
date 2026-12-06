@@ -17,6 +17,16 @@ export { LibraryItem, type LibraryItemProps } from "./components/LibraryItem";
 export { Row, RowButton, RowSub, RowTitle, type RowProps, type RowButtonProps } from "./components/Row";
 export { Chip, type ChipProps } from "./components/Chip";
 export { Badge, type BadgeProps, type BadgeTone } from "./components/Badge";
+export {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+  type AlertProps,
+  type AlertVariant,
+} from "./components/Alert";
+export { IconTile, type IconTileProps } from "./components/IconTile";
+export { OTPInput, type OTPInputProps } from "./components/OTPInput";
 export { Avatar, Presence, type AvatarProps, type PresenceState } from "./components/Avatar";
 export { Input, SearchField, type InputProps, type SearchFieldProps } from "./components/Input";
 export { Select, type SelectProps, type SelectOption } from "./components/Select";

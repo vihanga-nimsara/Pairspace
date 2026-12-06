@@ -1,7 +1,20 @@
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import type { ReactNode } from "react";
-import { Avatar, Button, ConfirmDialog, Icon, Input, Slider, Switch } from "@pairspace/ui";
-import type { AuthUser } from "@pairspace/shared";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Avatar,
+  Badge,
+  Button,
+  ConfirmDialog,
+  Icon,
+  Input,
+  Slider,
+  Switch,
+} from "@pairspace/ui";
+import type { AuthUser, GmailRefreshStatus } from "@pairspace/shared";
 import type { Workspace } from "../lib/hub";
 import { formatLongDate } from "../lib/hub";
 import type { Preferences } from "../lib/use-preferences";
@@ -212,6 +225,7 @@ function ProfileSettings({ user }: { user: AuthUser }) {
       }
       setSaving(false);
       setSaved(true);
+      toast.success("Profile updated");
       return;
     }
 
@@ -241,6 +255,7 @@ function ProfileSettings({ user }: { user: AuthUser }) {
     }
     setForm((current) => ({ ...current, handle, name: form.name.trim() }));
     setSaved(true);
+    toast.success("Profile updated");
   }
 
   return (
@@ -311,6 +326,7 @@ function ProfileSettings({ user }: { user: AuthUser }) {
             onClick={() => {
               void navigator.clipboard.writeText(`@${form.handle}`);
               setCopied(true);
+              toast.success("PairSpace ID copied", { description: `@${form.handle}` });
             }}
           >
             {copied ? "Copied" : "Copy ID"}
@@ -509,6 +525,47 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
   const [page, setPage] = useState<Page>("general");
   const [notifyStatus, setNotifyStatus] = useState<string | null>(null);
   const [signOutOpen, setSignOutOpen] = useState(false);
+  const [gmailStatus, setGmailStatus] = useState<GmailRefreshStatus | null>(null);
+  const [gmailSecret, setGmailSecret] = useState("");
+  const [gmailBusy, setGmailBusy] = useState(false);
+
+  useEffect(() => {
+    if (page !== "account") return;
+    let active = true;
+    void window.pairspace?.auth
+      .gmailRefreshStatus()
+      .then((status) => {
+        if (active) setGmailStatus(status);
+      })
+      .catch(() => {
+        if (active) setGmailStatus(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [page]);
+
+  async function saveGmailSecret() {
+    if (!gmailSecret.trim() || gmailBusy) return;
+    setGmailBusy(true);
+    const result = await window.pairspace.auth.setGmailClientSecret(gmailSecret.trim());
+    setGmailBusy(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    setGmailSecret("");
+    setGmailStatus(await window.pairspace.auth.gmailRefreshStatus());
+    toast.success("Gmail automatic refresh enabled");
+  }
+
+  async function clearGmailSecret() {
+    setGmailBusy(true);
+    await window.pairspace.auth.clearGmailClientSecret();
+    setGmailBusy(false);
+    setGmailStatus(await window.pairspace.auth.gmailRefreshStatus());
+    toast.success("Saved Gmail secret removed");
+  }
   const current = PAGES.find((item) => item.id === page) ?? PAGES[0];
 
   async function testNotification() {
@@ -786,6 +843,88 @@ export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: Set
                       Sign out
                     </Button>
                   </div>
+                </section>
+
+                <section>
+                  <div className="settings__section-title">Gmail automatic refresh</div>
+                  <Alert
+                    variant={gmailStatus?.ready ? "success" : "info"}
+                    className="settings__alert"
+                  >
+                    <Icon name="inbox" size={15} />
+                    <AlertTitle>
+                      {gmailStatus?.ready
+                        ? "Gmail stays connected"
+                        : "Gmail tokens last about an hour"}
+                    </AlertTitle>
+                    <AlertDescription>
+                      {gmailStatus?.ready
+                        ? "PairSpace renews the Google access token on this device before it expires."
+                        : "Save the Google OAuth client secret once and PairSpace renews Gmail silently instead of asking you to reconnect."}
+                    </AlertDescription>
+                  </Alert>
+
+                  <div className="settings-list">
+                    <Setting
+                      label="Automatic refresh"
+                      description={
+                        gmailStatus?.ready
+                          ? "Client secret and refresh token are stored encrypted on this device."
+                          : gmailStatus?.configured
+                            ? "Secret saved. Reconnect Gmail once so a refresh token is captured."
+                            : "Requires the Google OAuth client secret from Google Cloud Console."
+                      }
+                      control={
+                        <Badge tone={gmailStatus?.ready ? "success-light" : "warning-light"}>
+                          {gmailStatus?.ready ? "On" : "Off"}
+                        </Badge>
+                      }
+                    />
+                  </div>
+
+                  {gmailStatus?.configured ? (
+                    <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        loading={gmailBusy}
+                        onClick={() => void clearGmailSecret()}
+                      >
+                        Remove saved secret
+                      </Button>
+                      <span className="t-caption" style={{ alignSelf: "center" }}>
+                        Client ID: {gmailStatus.clientId}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="settings__inline-form">
+                      <Input
+                        type="password"
+                        autoComplete="off"
+                        placeholder="GOCSPX-…"
+                        aria-label="Google OAuth client secret"
+                        value={gmailSecret}
+                        onChange={(event) => setGmailSecret(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") void saveGmailSecret();
+                        }}
+                      />
+                      <Button
+                        size="sm"
+                        loading={gmailBusy}
+                        disabled={!gmailSecret.trim()}
+                        onClick={() => void saveGmailSecret()}
+                      >
+                        Save secret
+                      </Button>
+                    </div>
+                  )}
+
+                  <p className="t-caption" style={{ margin: "10px 0 0" }}>
+                    Google Cloud Console → APIs &amp; Services → Credentials → OAuth 2.0 Client IDs →
+                    client <code style={{ wordBreak: "break-all" }}>{gmailStatus ? gmailStatus.clientId : "…"}</code>.
+                    The secret never leaves this device and is encrypted with the OS keychain.
+                  </p>
                 </section>
 
                 <section>

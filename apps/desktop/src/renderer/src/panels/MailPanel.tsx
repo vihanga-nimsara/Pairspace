@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react";
 import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
   Avatar,
   Badge,
   Button,
@@ -7,6 +11,7 @@ import {
   DialogClose,
   DialogContent,
   Icon,
+  IconTile,
   Input,
 } from "@pairspace/ui";
 import type { GmailMessage } from "@pairspace/shared";
@@ -14,18 +19,35 @@ import { timeAgo } from "../lib/hub";
 import type { GmailState } from "../lib/use-gmail";
 
 function ConnectCard({ gmail }: { gmail: GmailState }) {
+  if (gmail.error) {
+    return (
+      <Alert variant="destructive" className="mail-alert">
+        <Icon name="alert" size={15} />
+        <AlertTitle>Gmail needs attention</AlertTitle>
+        <AlertDescription>{gmail.error}</AlertDescription>
+        <AlertAction>
+          <Button
+            size="sm"
+            variant="secondary"
+            leading={<Icon name="inbox" size={13} />}
+            onClick={() => void gmail.connect()}
+          >
+            Reconnect Gmail
+          </Button>
+        </AlertAction>
+      </Alert>
+    );
+  }
+
   return (
     <div className="mail-connect">
-      <span className="mail-connect__mark">
-        <Icon name="inbox" size={22} />
-      </span>
+      <IconTile variant="elevated" size="lg">
+        <Icon name="inbox" size={20} />
+      </IconTile>
       <div style={{ minWidth: 0 }}>
-        <div className="mail-connect__title">
-          {gmail.error ? "Gmail needs attention" : "Read and send Gmail here"}
-        </div>
+        <div className="mail-connect__title">Read and send Gmail here</div>
         <div className="t-caption">
-          {gmail.error ??
-            "Connect a Google account to see the inbox, open messages and send mail without leaving PairSpace."}
+          Connect a Google account to see the inbox, open messages and send mail without leaving PairSpace.
         </div>
       </div>
       <Button size="sm" leading={<Icon name="inbox" size={13} />} onClick={() => void gmail.connect()}>

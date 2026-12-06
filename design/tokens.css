@@ -3601,6 +3601,10 @@ a:hover {
   box-shadow: none;
   min-width: 0;
 }
+
+.gh-alert {
+  margin: 12px;
+}
 .gh-activity--empty {
   flex-direction: row;
   align-items: center;
@@ -4150,6 +4154,10 @@ html[data-reduce-motion='true'] .heatmap__cell {
 }
 
 /* ---- Mail ------------------------------------------------------------------ */
+
+.mail-alert {
+  margin: 10px;
+}
 
 .mail-connect {
   display: flex;

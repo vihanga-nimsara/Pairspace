@@ -1,0 +1,227 @@
+/* =============================================================================
+   REUI PRIMITIVES
+   Alert, Badge state variants, IconTile, OTP input and toast chrome, adapted to
+   the PairSpace token set (same APIs, semantic colours, no fixed radii).
+============================================================================= */
+
+/* ---- Alert ---------------------------------------------------------------- */
+
+.alert {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 2px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-weak);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.alert > svg {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  margin-top: 1px;
+  color: var(--text-weak);
+}
+
+.alert__title {
+  grid-column: 2;
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 18px;
+  letter-spacing: -0.01em;
+}
+
+.alert__desc {
+  grid-column: 2;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--text-weak);
+}
+
+.alert__action {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  align-self: center;
+  padding-left: 4px;
+}
+
+.alert--info {
+  border-color: color-mix(in srgb, var(--info) 32%, transparent);
+  background: var(--info-bg);
+}
+.alert--info > svg { color: var(--info); }
+
+.alert--success {
+  border-color: color-mix(in srgb, var(--success) 32%, transparent);
+  background: var(--success-bg);
+}
+.alert--success > svg { color: var(--success); }
+
+.alert--warning {
+  border-color: color-mix(in srgb, var(--warning) 34%, transparent);
+  background: var(--warning-bg);
+}
+.alert--warning > svg { color: var(--warning); }
+
+.alert--destructive {
+  border-color: color-mix(in srgb, var(--error) 34%, transparent);
+  background: var(--error-bg);
+}
+.alert--destructive > svg { color: var(--error); }
+
+.alert--invert {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--text-inverse);
+}
+.alert--invert .alert__desc,
+.alert--invert > svg { color: color-mix(in srgb, var(--text-inverse) 70%, transparent); }
+
+/* ---- Badge state variants ------------------------------------------------- */
+
+.badge--success,
+.badge--success-light {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.badge--info,
+.badge--info-light {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.badge--warning-light {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.badge--error-light {
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+/* ---- IconTile ------------------------------------------------------------- */
+
+.icon-tile {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: var(--radius-md);
+  color: var(--text-strong);
+}
+
+.icon-tile--xs { width: 24px; height: 24px; }
+.icon-tile--sm { width: 32px; height: 32px; }
+.icon-tile--default { width: 40px; height: 40px; }
+.icon-tile--lg { width: 48px; height: 48px; }
+.icon-tile--xl { width: 64px; height: 64px; }
+.icon-tile--full { border-radius: var(--radius-pill); }
+
+.icon-tile--outline {
+  border: 1px solid var(--border-weak);
+  background: transparent;
+}
+.icon-tile--elevated {
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 1px var(--border-weaker), 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+.icon-tile--soft {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.icon-tile--solid {
+  background: var(--accent);
+  color: #fff;
+}
+.icon-tile--frame {
+  border: 1px solid var(--border-weak);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 3px var(--bg-frame);
+}
+
+/* ---- OTP input ------------------------------------------------------------ */
+
+.otp {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.otp__slot {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--input-bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  caret-color: var(--accent-ring);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    background-color 120ms ease;
+}
+
+.otp__slot:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+.otp__slot[data-filled="true"] {
+  border-color: var(--border-strong);
+}
+
+.otp__slot:focus-visible {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.otp__slot:disabled {
+  opacity: 0.5;
+}
+
+/* ---- Settings helpers ------------------------------------------------------ */
+
+.settings__alert {
+  margin-bottom: 10px;
+}
+
+.settings__inline-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.settings__inline-form .input {
+  flex: 1;
+}
+
+/* ---- Toast ---------------------------------------------------------------- */
+.ps-toast {
+  border: 1px solid var(--border-weak) !important;
+  border-radius: var(--radius-lg) !important;
+  background: var(--surface-float) !important;
+  color: var(--text) !important;
+  box-shadow: var(--elevation-floating) !important;
+}
+
+.ps-toast [data-title] {
+  font-size: 13px;
+  font-weight: 540;
+}
+
+.ps-toast [data-description] {
+  color: var(--text-weak);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .otp__slot {
+    transition: none;
+  }
+}

@@ -10,6 +10,7 @@ import {
   type AuthProvider,
   type AuthState,
   type AuthUser,
+  type GmailRefreshStatus,
   type SignInResult,
 } from "@pairspace/shared";
 
@@ -43,6 +44,23 @@ const SESSION_FILE = "session.bin";
 const PROVIDER_FILE = "providers.bin";
 const GITHUB_TOKEN_KEY = "pairspace.github.provider_token";
 const GOOGLE_TOKEN_KEY = "pairspace.google.provider_token";
+const GOOGLE_REFRESH_KEY = "pairspace.google.refresh_token";
+const GOOGLE_EXPIRES_KEY = "pairspace.google.expires_at";
+const GOOGLE_SECRET_KEY = "pairspace.google.client_secret";
+/**
+ * Public OAuth client ID from the Supabase Google provider. The client secret is
+ * the only piece Supabase does not expose, so the user stores it once here.
+ */
+const GOOGLE_CLIENT_ID =
+  process.env.GOOGLE_CLIENT_ID ??
+  "1031279500651-ioqc524vulcmcfkb9u2i3g8liupm1g0f.apps.googleusercontent.com";
+const PROVIDER_KEYS = [
+  GITHUB_TOKEN_KEY,
+  GOOGLE_TOKEN_KEY,
+  GOOGLE_REFRESH_KEY,
+  GOOGLE_EXPIRES_KEY,
+  GOOGLE_SECRET_KEY,
+];
 const GMAIL_SCOPES =
   "openid email profile https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send";
 let oauthProvider: AuthProvider | null = null;
@@ -114,7 +132,7 @@ async function loadProviderTokens() {
     if (!(await encryptionAvailable()) || !existsSync(providerPath())) return;
     const decrypted = await safeStorage.decryptStringAsync(readFileSync(providerPath()));
     const parsed = JSON.parse(decrypted.result) as Record<string, string>;
-    for (const key of [GITHUB_TOKEN_KEY, GOOGLE_TOKEN_KEY]) {
+    for (const key of PROVIDER_KEYS) {
       if (typeof parsed[key] === "string" && parsed[key]) memory.set(key, parsed[key]);
     }
   } catch (error) {
@@ -126,7 +144,7 @@ async function persistProviderTokens() {
   if (!(await encryptionAvailable())) return;
   try {
     const payload: Record<string, string> = {};
-    for (const key of [GITHUB_TOKEN_KEY, GOOGLE_TOKEN_KEY]) {
+    for (const key of PROVIDER_KEYS) {
       const value = memory.get(key);
       if (value) payload[key] = value;
     }
@@ -152,7 +170,17 @@ async function captureProviderToken(session: Session | null | undefined) {
   const token = session?.provider_token;
   if (!token) return;
   const provider = oauthProvider ?? session.user.app_metadata?.provider;
-  memory.set(provider === "google" ? GOOGLE_TOKEN_KEY : GITHUB_TOKEN_KEY, token);
+  if (provider === "google") {
+    memory.set(GOOGLE_TOKEN_KEY, token);
+    // Google access tokens live for about an hour. Remember that deadline so
+    // getGoogleToken() can refresh before Gmail answers 401.
+    memory.set(GOOGLE_EXPIRES_KEY, String(Date.now() + 55 * 60 * 1000));
+    if (session.provider_refresh_token) {
+      memory.set(GOOGLE_REFRESH_KEY, session.provider_refresh_token);
+    }
+  } else {
+    memory.set(GITHUB_TOKEN_KEY, token);
+  }
   await persistSession();
   await persistProviderTokens();
 }
@@ -230,7 +258,91 @@ export async function getGithubToken(): Promise<string | null> {
 export async function getGoogleToken(): Promise<string | null> {
   if (devUser) return null;
   if (!memory.get(GOOGLE_TOKEN_KEY)) await loadProviderTokens();
-  return memory.get(GOOGLE_TOKEN_KEY) ?? null;
+  const token = memory.get(GOOGLE_TOKEN_KEY) ?? null;
+  const expires = Number(memory.get(GOOGLE_EXPIRES_KEY) ?? 0);
+  // Refresh a minute before Google's one-hour deadline. Older installs have no
+  // timestamp; if a refresh token + secret exist, try a refresh once anyway.
+  if (token && expires && Date.now() < expires - 60_000) return token;
+  const refreshed = await refreshGoogleToken();
+  return refreshed ?? token;
+}
+
+async function refreshGoogleToken(): Promise<string | null> {
+  const refreshToken = memory.get(GOOGLE_REFRESH_KEY);
+  const secret = memory.get(GOOGLE_SECRET_KEY);
+  if (!refreshToken || !secret) return null;
+  try {
+    const res = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        client_id: GOOGLE_CLIENT_ID,
+        client_secret: secret,
+        refresh_token: refreshToken,
+      }),
+    });
+    if (!res.ok) {
+      if (res.status === 400) {
+        // invalid_grant: the user revoked access or the refresh token rotated.
+        memory.delete(GOOGLE_REFRESH_KEY);
+        memory.delete(GOOGLE_EXPIRES_KEY);
+        await persistProviderTokens();
+      }
+      return null;
+    }
+    const data = (await res.json()) as { access_token?: string; expires_in?: number };
+    if (!data.access_token) return null;
+    memory.set(GOOGLE_TOKEN_KEY, data.access_token);
+    memory.set(
+      GOOGLE_EXPIRES_KEY,
+      String(Date.now() + Math.max(300, data.expires_in ?? 3600) * 1000),
+    );
+    await persistSession();
+    await persistProviderTokens();
+    return data.access_token;
+  } catch (error) {
+    console.warn("[auth] could not refresh the Google provider token", error);
+    return null;
+  }
+}
+
+export async function getGmailRefreshStatus(): Promise<GmailRefreshStatus> {
+  if (!memory.get(GOOGLE_SECRET_KEY)) await loadProviderTokens();
+  const configured = Boolean(memory.get(GOOGLE_SECRET_KEY));
+  const hasRefreshToken = Boolean(memory.get(GOOGLE_REFRESH_KEY));
+  return {
+    configured,
+    hasRefreshToken,
+    ready: configured && hasRefreshToken,
+    clientId: GOOGLE_CLIENT_ID,
+  };
+}
+
+/** Store the Google OAuth client secret once, encrypted on this device. */
+export async function setGmailClientSecret(secret: string): Promise<SignInResult> {
+  const value = secret.trim();
+  if (value.length < 20) {
+    return { ok: false, error: "Paste the full Google OAuth client secret." };
+  }
+  memory.set(GOOGLE_SECRET_KEY, value);
+  await persistProviderTokens();
+  // If a refresh token exists, prove the pair works now.
+  if (memory.get(GOOGLE_REFRESH_KEY)) {
+    const token = await refreshGoogleToken();
+    if (!token) {
+      return {
+        ok: false,
+        error: "Saved, but Google rejected the secret. Check it, then reconnect Gmail once.",
+      };
+    }
+  }
+  return { ok: true };
+}
+
+export async function clearGmailClientSecret(): Promise<void> {
+  memory.delete(GOOGLE_SECRET_KEY);
+  await persistProviderTokens();
 }
 
 /**
@@ -238,7 +350,13 @@ export async function getGoogleToken(): Promise<string | null> {
  * clean reconnect instead of retrying a dead credential on every poll.
  */
 export async function clearProviderToken(provider: "github" | "google") {
-  memory.delete(provider === "google" ? GOOGLE_TOKEN_KEY : GITHUB_TOKEN_KEY);
+  if (provider === "google") {
+    memory.delete(GOOGLE_TOKEN_KEY);
+    memory.delete(GOOGLE_REFRESH_KEY);
+    memory.delete(GOOGLE_EXPIRES_KEY);
+  } else {
+    memory.delete(GITHUB_TOKEN_KEY);
+  }
   await persistSession();
   await persistProviderTokens();
 }
@@ -259,10 +377,7 @@ async function resolveState(session: Session): Promise<AuthState> {
   if (session.provider_token) {
     // Provider tokens are kept in main so GitHub evidence and Gmail survive a
     // restart. Google and GitHub tokens are stored separately.
-    const provider = oauthProvider ?? session.user.app_metadata?.provider;
-    memory.set(provider === "google" ? GOOGLE_TOKEN_KEY : GITHUB_TOKEN_KEY, session.provider_token);
-    await persistSession();
-    await persistProviderTokens();
+    await captureProviderToken(session);
     if (session.user.app_metadata?.provider !== "github") return base;
     try {
       const res = await fetch("https://api.github.com/user", {
@@ -493,7 +608,7 @@ export async function signIn(provider: AuthProvider): Promise<SignInResult> {
       ...(parsed.data === "github"
         ? { scopes: "user:email repo" }
         : parsed.data === "google"
-          ? { scopes: GMAIL_SCOPES }
+          ? { scopes: GMAIL_SCOPES, queryParams: { access_type: "offline" } }
           : {}),
     },
   });
@@ -611,7 +726,12 @@ async function linkProvider(
   try {
     const { data, error } = await client.auth.linkIdentity({
       provider,
-      options: { redirectTo: REDIRECT_URI, skipBrowserRedirect: true, scopes },
+      options: {
+        redirectTo: REDIRECT_URI,
+        skipBrowserRedirect: true,
+        scopes,
+        ...(provider === "google" ? { queryParams: { access_type: "offline" } } : {}),
+      },
     });
     if (!error && data?.url) return openOAuth(data.url, provider);
     if (error) return { ok: false, error: linkingHelp(provider, error.message) };
@@ -701,10 +821,13 @@ export async function signOut(): Promise<void> {
     console.warn("[auth] signOut failed", error);
   }
 
+  const secret = memory.get(GOOGLE_SECRET_KEY);
   memory.clear();
+  // Keep the device-level Google client secret; provider tokens are gone.
+  if (secret) memory.set(GOOGLE_SECRET_KEY, secret);
   try {
     rmSync(sessionPath(), { force: true });
-    rmSync(providerPath(), { force: true });
+    await persistProviderTokens();
   } catch {
     // nothing to remove
   }

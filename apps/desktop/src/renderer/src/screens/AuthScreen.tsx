@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Badge, Button, Icon, InlineCode, Input } from "@pairspace/ui";
+import { toast } from "sonner";
+import { Badge, Button, Icon, InlineCode, Input, OTPInput } from "@pairspace/ui";
 import type { SignInResult } from "@pairspace/shared";
 import logo from "../assets/logo.png";
 import wordmark from "../assets/wordmark.png";
@@ -37,11 +38,14 @@ export function AuthScreen({ status, placeholder = false, devAuth = false }: Aut
 
   const sendCode = async () => {
     const result = await run("email", () => window.pairspace.auth.signInWithEmail(email));
-    if (result.ok) setMode("code");
+    if (result.ok) {
+      setMode("code");
+      toast.success("Code sent", { description: `Check ${email.trim()} for a six-digit code.` });
+    }
   };
 
-  const verify = () =>
-    run("verify", () => window.pairspace.auth.verifyEmailCode(email, code));
+  const verify = (value = code) =>
+    run("verify", () => window.pairspace.auth.verifyEmailCode(email, value));
 
   return (
     <main
@@ -177,20 +181,15 @@ SUPABASE_ANON_KEY=<anon key>`}
                 We sent a six-digit code to <strong style={{ color: "var(--text)" }}>{email}</strong>.
               </p>
 
-              <div style={{ display: "grid", gap: 8 }}>
-                <Input
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  placeholder="123456"
-                  aria-label="Six-digit code"
+              <div style={{ display: "grid", gap: 10 }}>
+                <OTPInput
                   value={code}
+                  onChange={setCode}
+                  label="Six-digit code"
+                  maxLength={6}
                   autoFocus
-                  style={{ textAlign: "center", letterSpacing: "0.4em", fontFamily: "var(--font-mono)" }}
-                  onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && code.length === 6) void verify();
-                  }}
+                  disabled={busy !== null}
+                  onComplete={(next) => void verify(next)}
                 />
                 <Button
                   block

@@ -1,4 +1,5 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { toast } from "sonner";
 import type { GithubRepoDetail, GithubRepoSummary } from "@pairspace/shared";
 import {
   AppShell,
@@ -28,6 +29,7 @@ import { AuthScreen } from "./screens/AuthScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { TitleBar } from "./components/TitleBar";
 import { UpdateBanner } from "./components/UpdateBanner";
+import { Toaster } from "./components/Toaster";
 import { StayPicker } from "./components/StayPicker";
 import { useAuth } from "./lib/use-auth";
 import { usePreferences } from "./lib/use-preferences";
@@ -1006,7 +1008,10 @@ export default function App() {
               </DialogClose>
               <Button
                 size="sm"
-                onClick={() => void navigator.clipboard.writeText(inviteUrl(hub.workspace.code))}
+                onClick={() => {
+                  void navigator.clipboard.writeText(inviteUrl(hub.workspace.code));
+                  toast.success("Invite link copied");
+                }}
               >
                 Copy link
               </Button>
@@ -1021,7 +1026,10 @@ export default function App() {
                 <IconButton
                   label="Copy invite link"
                   size="sm"
-                  onClick={() => void navigator.clipboard.writeText(inviteUrl(hub.workspace.code))}
+                  onClick={() => {
+                    void navigator.clipboard.writeText(inviteUrl(hub.workspace.code));
+                    toast.success("Invite link copied");
+                  }}
                 >
                   <Icon name="link" size={14} />
                 </IconButton>
@@ -1034,7 +1042,10 @@ export default function App() {
                 <IconButton
                   label="Copy join code"
                   size="sm"
-                  onClick={() => void navigator.clipboard.writeText(hub.workspace.code)}
+                  onClick={() => {
+                    void navigator.clipboard.writeText(hub.workspace.code);
+                    toast.success("Join code copied");
+                  }}
                 >
                   <Icon name="check" size={14} />
                 </IconButton>
@@ -1119,6 +1130,7 @@ export default function App() {
         </DialogContent>
       </Dialog>
       <UpdateBanner />
+      <Toaster theme={prefs.theme} />
       <ConfirmDialog
         open={signOutOpen}
         onOpenChange={setSignOutOpen}

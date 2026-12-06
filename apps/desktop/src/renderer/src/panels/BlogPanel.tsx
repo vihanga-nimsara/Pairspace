@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import type {
   PaddockInput,
   PaddockPost,
@@ -6,6 +7,10 @@ import type {
   PaddockTeamMember,
 } from "@pairspace/shared";
 import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
   Badge,
   Button,
   ConfirmDialog,
@@ -385,6 +390,15 @@ function Studio({
       const next = toDraft(result);
       setDraft(next);
       setSaved(signature(next));
+      const messages = {
+        draft: "Draft saved",
+        submit: "Sent for review",
+        publish: "Post published",
+        sendback: "Sent back to the editor",
+      } as const;
+      toast.success(messages[mode], {
+        description: title,
+      });
     },
     [admin, draft, paddock, saving],
   );
@@ -626,10 +640,16 @@ function Studio({
           {paddock.loading ? (
             <div className="blog__hint">Loading posts…</div>
           ) : paddock.error ? (
-            <div className="blog__error">
-              <span>{paddock.error}</span>
-              <button type="button" onClick={() => void paddock.refresh()}>Try again</button>
-            </div>
+            <Alert variant="destructive" className="blog__alert">
+              <Icon name="alert" size={15} />
+              <AlertTitle>Could not load posts</AlertTitle>
+              <AlertDescription>{paddock.error}</AlertDescription>
+              <AlertAction>
+                <Button size="sm" variant="secondary" onClick={() => void paddock.refresh()}>
+                  Try again
+                </Button>
+              </AlertAction>
+            </Alert>
           ) : !filtered.length ? (
             <div className="blog__hint">
               {paddock.posts.length ? "No posts match that search." : "No posts yet. Start with New post."}
@@ -693,7 +713,7 @@ function Studio({
                 : "Select a post or write a new one"}
             </span>
           </div>
-          {dirty ? <Badge tone="warning">Unsaved</Badge> : null}
+          {dirty ? <Badge tone="warning-light">Unsaved</Badge> : null}
           {paddock.notice ? <span className="blog__notice">{paddock.notice}</span> : null}
           <div className="blog__bar-actions">
             {draft?.id && (admin || !draft.published) ? (
@@ -883,7 +903,7 @@ function Studio({
                     label="Published"
                   />
                   <span className="t-sm">Published (visible on the website)</span>
-                  <Badge tone={draft.published ? "live" : "neutral"} className="blog__publish-badge">
+                  <Badge tone={draft.published ? "success-light" : "neutral"} className="blog__publish-badge">
                     {draft.published ? "Live" : "Draft"}
                   </Badge>
                 </div>
@@ -898,7 +918,7 @@ function Studio({
                         : "Save a draft, then submit it for an admin to review."}
                   </span>
                   <Badge
-                    tone={draft.published ? "live" : draft.submitted_at ? "warning" : "neutral"}
+                    tone={draft.published ? "success-light" : draft.submitted_at ? "warning-light" : "neutral"}
                     className="blog__publish-badge"
                   >
                     {draft.published ? "Live" : draft.submitted_at ? "In review" : "Draft"}

@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Join a PairSpace project</title>
+    <meta
+      name="description"
+      content="You have been invited to a group project on PairSpace."
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #050505;
+        --panel: #101010;
+        --line: #2a2a2a;
+        --line-soft: #1f1f1f;
+        --text: #ededed;
+        --muted: #a1a1a6;
+        --faint: #7a7a7a;
+        --green: #7ee787;
+        --green-dot: #3ddc84;
+        --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      }
+      * { box-sizing: border-box; }
+      html, body { min-height: 100%; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 32px 24px;
+        background:
+          radial-gradient(circle at 20% 0%, #14361f 0%, #080808 45%, #050505 100%);
+        color: var(--text);
+        font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .shell { width: min(560px, 100%); }
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 28px;
+        color: var(--green);
+        font-family: var(--mono);
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 999px;
+        background: var(--green-dot);
+        box-shadow: 0 0 12px var(--green-dot);
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(32px, 6vw, 44px);
+        line-height: 1.05;
+        letter-spacing: -0.03em;
+        font-weight: 640;
+      }
+      .lede {
+        margin: 14px 0 22px;
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.6;
+      }
+      .lede strong { color: var(--text); font-weight: 600; }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--panel);
+        padding: 18px;
+        margin-bottom: 18px;
+      }
+      .card__label {
+        margin-bottom: 8px;
+        color: var(--faint);
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .code {
+        font-family: var(--mono);
+        font-size: clamp(22px, 5vw, 30px);
+        letter-spacing: 0.04em;
+        color: var(--green);
+        word-break: break-all;
+      }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 26px; }
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 42px;
+        padding: 0 16px;
+        border: 1px solid transparent;
+        border-radius: 9px;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+      }
+      .button--primary { background: #f5f5f5; color: #000; }
+      .button--primary:hover { background: #fff; }
+      .button--ghost {
+        border-color: #333;
+        background: #181818;
+        color: var(--text);
+      }
+      .button--ghost:hover { border-color: #4a4a4a; background: #202020; }
+      .button--quiet { border-color: #333; color: var(--muted); }
+      .button--quiet:hover { border-color: #4a4a4a; color: var(--text); }
+      .notice {
+        margin: 0 0 18px;
+        padding: 10px 12px;
+        border: 1px solid #3a2a12;
+        border-radius: 8px;
+        background: #1a1408;
+        color: #e3b341;
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+      .notice[hidden] { display: none; }
+      .steps {
+        margin: 0;
+        padding: 0 0 0 18px;
+        color: #8a8a8a;
+        font-size: 13px;
+        line-height: 1.8;
+      }
+      .footer {
+        margin-top: 32px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line-soft);
+        color: #5c5c5c;
+        font-family: var(--mono);
+        font-size: 11px;
+        line-height: 1.7;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <div class="eyebrow">
+        <span class="dot" aria-hidden="true"></span>
+        PairSpace invite
+      </div>
+
+      <h1>You&rsquo;re invited to a<br />group project.</h1>
+      <p class="lede">
+        Open PairSpace on your computer and enter this code in
+        <strong>Join project</strong>. The project board, files and chat will appear
+        in your sidebar.
+      </p>
+
+      <div class="card">
+        <div class="card__label">Project code</div>
+        <div class="code" id="code">missing-code</div>
+      </div>
+
+      <div class="actions">
+        <a class="button button--primary" id="open" href="pairspace://join/">Open PairSpace</a>
+        <button class="button button--ghost" id="copy" type="button">Copy code</button>
+        <a
+          class="button button--quiet"
+          href="https://github.com/vihanga-nimsara/Pairspace/releases/latest"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Download app
+        </a>
+      </div>
+
+      <p class="notice" id="fallback" hidden>
+        The app did not open automatically. Install PairSpace with the link above,
+        then join with the code.
+      </p>
+
+      <ol class="steps">
+        <li>Open the PairSpace desktop app.</li>
+        <li>Sidebar &rarr; Join project.</li>
+        <li>Paste the code and press Join.</li>
+      </ol>
+
+      <div class="footer">
+        PairSpace &middot; group projects, without the group-chat chaos
+      </div>
+    </main>
+
+    <script>
+      (function () {
+        var parts = window.location.pathname.split("/").filter(Boolean);
+        var code = "";
+        try {
+          code = decodeURIComponent(parts[parts.length - 1] || "").trim();
+        } catch (error) {
+          code = "";
+        }
+        var codeEl = document.getElementById("code");
+        var openEl = document.getElementById("open");
+        var copyEl = document.getElementById("copy");
+        var fallbackEl = document.getElementById("fallback");
+
+        if (!code || code === "join") {
+          code = "missing-code";
+          openEl.setAttribute("aria-disabled", "true");
+          openEl.addEventListener("click", function (event) {
+            event.preventDefault();
+          });
+        } else {
+          openEl.setAttribute("href", "pairspace://join/" + encodeURIComponent(code));
+        }
+        codeEl.textContent = code;
+
+        openEl.addEventListener("click", function () {
+          window.setTimeout(function () {
+            fallbackEl.hidden = false;
+          }, 1200);
+        });
+
+        copyEl.addEventListener("click", function () {
+          var text = code;
+          function done() {
+            copyEl.textContent = "Copied";
+            window.setTimeout(function () {
+              copyEl.textContent = "Copy code";
+            }, 2000);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, function () {
+              window.prompt("Copy this code", text);
+            });
+          } else {
+            window.prompt("Copy this code", text);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

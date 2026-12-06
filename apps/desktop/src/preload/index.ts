@@ -11,6 +11,7 @@ import type {
   GithubRepoDetailResult,
   GmailInbox,
   GmailMessage,
+  GmailRefreshStatus,
   GmailResult,
   NativeNotification,
   PairSpaceBridge,
@@ -80,6 +81,12 @@ const bridge: PairSpaceBridge = {
       ipcRenderer.invoke("auth:connect-google") as Promise<SignInResult>,
     connectGithub: () =>
       ipcRenderer.invoke("auth:connect-github") as Promise<SignInResult>,
+    gmailRefreshStatus: () =>
+      ipcRenderer.invoke("auth:gmail-refresh-status") as Promise<GmailRefreshStatus>,
+    setGmailClientSecret: (secret: string) =>
+      ipcRenderer.invoke("auth:set-gmail-secret", secret) as Promise<SignInResult>,
+    clearGmailClientSecret: () =>
+      ipcRenderer.invoke("auth:clear-gmail-secret") as Promise<void>,
     signInWithEmail: (email: string) =>
       ipcRenderer.invoke("auth:email", email) as Promise<SignInResult>,
     verifyEmailCode: (email: string, token: string) =>

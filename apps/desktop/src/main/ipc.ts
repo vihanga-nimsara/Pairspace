@@ -6,8 +6,11 @@ import {
   getAccessToken,
   connectGoogle,
   connectGithub,
+  clearGmailClientSecret,
+  getGmailRefreshStatus,
   onAuthState,
   onTokenChange,
+  setGmailClientSecret,
   signIn,
   signInAsDev,
   signInWithEmail,
@@ -101,6 +104,24 @@ export function registerAuthIpc() {
   ipcMain.handle("auth:connect-github", async () => {
     await whenAuthReady();
     return connectGithub();
+  });
+
+  ipcMain.handle("auth:gmail-refresh-status", async () => {
+    await whenAuthReady();
+    return getGmailRefreshStatus();
+  });
+
+  ipcMain.handle("auth:set-gmail-secret", async (_event, secret: unknown) => {
+    await whenAuthReady();
+    if (typeof secret !== "string") {
+      return { ok: false, error: "Paste the Google OAuth client secret." };
+    }
+    return setGmailClientSecret(secret);
+  });
+
+  ipcMain.handle("auth:clear-gmail-secret", async () => {
+    await whenAuthReady();
+    await clearGmailClientSecret();
   });
 
   ipcMain.handle("github:activity", async (_event, force: unknown) => {
