@@ -6,6 +6,10 @@ export type Member = {
   role: string;
   online?: boolean;
   avatarUrl?: string | null;
+  /** Public PairSpace ID used to start a direct chat. */
+  handle?: string | null;
+  /** Short profile note shown on the member card. */
+  bio?: string | null;
 };
 
 /** Public invite landing page, hosted on Vercel. */
@@ -124,10 +128,10 @@ export type Meeting = {
 };
 
 export const MEMBERS: Member[] = [
-  { id: "vihanga", name: "Vihanga Nimsara", initials: "VN", hue: "#3b5cf6", role: "Lead", online: true },
-  { id: "maya", name: "Maya Chen", initials: "MC", hue: "#198b43", role: "Design", online: true },
-  { id: "kai", name: "Kai Ito", initials: "KI", hue: "#954c27", role: "Frontend", online: false },
-  { id: "noor", name: "Noor Haddad", initials: "NH", hue: "#623be2", role: "Research", online: false },
+  { id: "vihanga", name: "Vihanga Nimsara", initials: "VN", hue: "#3b5cf6", role: "Lead", online: true, handle: "vihanga", bio: "Computer science student. Runs the board, the build and the late-night demo fixes." },
+  { id: "maya", name: "Maya Chen", initials: "MC", hue: "#198b43", role: "Design", online: true, handle: "maya", bio: "Product designer. Turns research notes into screens the group can actually ship." },
+  { id: "kai", name: "Kai Ito", initials: "KI", hue: "#954c27", role: "Frontend", online: false, handle: "kai", bio: "Frontend. Happiest in the drag interaction and the empty states." },
+  { id: "noor", name: "Noor Haddad", initials: "NH", hue: "#623be2", role: "Research", online: false, handle: "noor", bio: "Research and copy. Keeps the test plan honest and the consent flow readable." },
 ];
 
 export const MEMBER_BY_ID = Object.fromEntries(MEMBERS.map((member) => [member.id, member])) as Record<string, Member>;

@@ -31,6 +31,7 @@ type SettingsScreenProps = {
   prefs: Preferences;
   setPref: <K extends keyof Preferences>(key: K, value: Preferences[K]) => void;
   workspace: Workspace;
+  initialPage?: Page;
   onClose: () => void;
 };
 
@@ -525,14 +526,18 @@ function BackgroundSettings({
   );
 }
 
-export function SettingsScreen({ user, prefs, setPref, workspace, onClose }: SettingsScreenProps) {
+export function SettingsScreen({ user, prefs, setPref, workspace, initialPage, onClose }: SettingsScreenProps) {
   const updates = useUpdates();
-  const [page, setPage] = useState<Page>("general");
+  const [page, setPage] = useState<Page>(initialPage ?? "general");
   const [notifyStatus, setNotifyStatus] = useState<string | null>(null);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [gmailStatus, setGmailStatus] = useState<GmailRefreshStatus | null>(null);
   const [gmailSecret, setGmailSecret] = useState("");
   const [gmailBusy, setGmailBusy] = useState(false);
+
+  useEffect(() => {
+    if (initialPage) setPage(initialPage);
+  }, [initialPage]);
 
   useEffect(() => {
     if (page !== "account") return;

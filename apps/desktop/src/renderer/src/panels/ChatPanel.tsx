@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Avatar, Icon, InputBar } from "@pairspace/ui";
 import type { AuthState } from "@pairspace/shared";
-import { mentionParts, resolveMember } from "../lib/hub";
+import { mentionParts, resolveMember, type Member } from "../lib/hub";
 import type { DirectChatState } from "../lib/use-direct-chat";
 import type { Hub } from "../lib/use-hub";
 import { DirectChat } from "./DirectChat";
@@ -13,6 +13,7 @@ export function ChatPanel({
   mode,
   onModeChange,
   direct,
+  onMemberClick,
 }: {
   hub: Hub;
   auth: AuthState;
@@ -20,6 +21,7 @@ export function ChatPanel({
   mode: "project" | "direct";
   onModeChange: (mode: "project" | "direct") => void;
   direct: DirectChatState;
+  onMemberClick?: (member: Member) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState("");
@@ -86,7 +88,15 @@ export function ChatPanel({
         {mode === "project" ? (
           <div className="avatar-stack" aria-label="Project members">
             {hub.workspace.members.map((member) => (
-              <Avatar key={member.id} name={member.name} src={member.avatarUrl} size="sm" />
+              <button
+                key={member.id}
+                type="button"
+                className="avatar-stack__member"
+                aria-label={`Open ${member.name}'s profile`}
+                onClick={() => onMemberClick?.(member)}
+              >
+                <Avatar name={member.name} src={member.avatarUrl} size="sm" />
+              </button>
             ))}
           </div>
         ) : null}
@@ -106,11 +116,19 @@ export function ChatPanel({
                 return (
                   <div key={message.id} className="msg" data-own={isMe}>
                     <div className="msg__avatar">
-                      <Avatar
-                        name={author?.name ?? "Member"}
-                        src={author?.avatarUrl}
-                        size="sm"
-                      />
+                      <button
+                        type="button"
+                        className="member-avatar-button"
+                        aria-label={`Open ${author?.name ?? "member"}'s profile`}
+                        onClick={() => author && onMemberClick?.(author)}
+                        disabled={!author}
+                      >
+                        <Avatar
+                          name={author?.name ?? "Member"}
+                          src={author?.avatarUrl}
+                          size="sm"
+                        />
+                      </button>
                     </div>
                     <div className="msg__body">
                       <div className="msg__meta">

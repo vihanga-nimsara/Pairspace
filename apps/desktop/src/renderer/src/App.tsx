@@ -32,6 +32,9 @@ import { TitleBar } from "./components/TitleBar";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { Toaster } from "./components/Toaster";
 import { StayPicker } from "./components/StayPicker";
+import ElectricBorder from "./components/ElectricBorder";
+import { MemberProfileCard } from "./components/MemberProfileCard";
+import { showChatToast } from "./components/ChatToast";
 import { useAuth } from "./lib/use-auth";
 import { usePreferences } from "./lib/use-preferences";
 import { useDemoHub, useSupabaseHub } from "./lib/use-supabase-hub";
@@ -48,6 +51,7 @@ import {
   inviteUrl,
   mentionName,
   timeAgo,
+  type Member,
   type Workspace,
 } from "./lib/hub";
 import { BoardPanel } from "./panels/BoardPanel";
@@ -302,6 +306,8 @@ function SidebarTip({
   );
 }
 
+type SettingsPage = "profile" | "general" | "notifications" | "account" | "about";
+
 export default function App() {
   const auth = useAuth();
   const { prefs, setPref } = usePreferences();
@@ -318,6 +324,8 @@ export default function App() {
   const [blogOpen, setBlogOpen] = useState(false);
   const [chatMode, setChatMode] = useState<"project" | "direct">("project");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsPage, setSettingsPage] = useState<SettingsPage>("general");
+  const [memberCard, setMemberCard] = useState<Member | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [newWorkspaceOpen, setNewWorkspaceOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
@@ -346,7 +354,8 @@ export default function App() {
     setPref("uiScale", next);
   }
 
-  function openSettings() {
+  function openSettings(page: SettingsPage = "general") {
+    setSettingsPage(page);
     setBlogOpen(false);
     setSettingsOpen(true);
   }
@@ -473,11 +482,24 @@ export default function App() {
       !document.hidden &&
       document.hasFocus();
     if (viewingFeed) return;
-    const author = hub.workspace.members.find((member) => member.id === last.authorId)?.name ?? "Teammate";
+    const author = hub.workspace.members.find((member) => member.id === last.authorId);
+    const authorName = author?.name ?? "Teammate";
     void window.pairspace?.notify?.show({
       title: hub.workspace.name,
-      body: `${author}: ${last.text}`,
+      body: `${authorName}: ${last.text}`,
       kind: "chat",
+    });
+    showChatToast({
+      name: authorName,
+      text: last.text,
+      avatarUrl: author?.avatarUrl,
+      onOpen: () => {
+        setBlogOpen(false);
+        setOverview(false);
+        setSettingsOpen(false);
+        setTab("chat");
+        setChatMode("project");
+      },
     });
   }, [hub.messages, hub.workspace, auth]);
 
@@ -495,6 +517,20 @@ export default function App() {
       }
     });
     return off;
+  }, [direct.setActiveId]);
+
+  useEffect(() => {
+    const onOpenDm = (event: Event) => {
+      const threadId = (event as CustomEvent<{ threadId?: string }>).detail?.threadId;
+      setBlogOpen(false);
+      setOverview(false);
+      setSettingsOpen(false);
+      setTab("chat");
+      setChatMode("direct");
+      if (threadId) direct.setActiveId(threadId);
+    };
+    window.addEventListener("pairspace:open-dm", onOpenDm);
+    return () => window.removeEventListener("pairspace:open-dm", onOpenDm);
   }, [direct.setActiveId]);
 
   // Reading the project feed clears its badge, including messages that land
@@ -580,6 +616,24 @@ export default function App() {
     setTab("board");
   }
 
+  async function messageMember(member: Member) {
+    if (!member.handle) {
+      toast.error("This member has not set a PairSpace ID yet.");
+      return;
+    }
+    const result = await direct.connect(member.handle);
+    if (!result.ok) {
+      toast.error(result.error ?? "Could not open the direct chat.");
+      return;
+    }
+    setMemberCard(null);
+    setBlogOpen(false);
+    setOverview(false);
+    setSettingsOpen(false);
+    setTab("chat");
+    setChatMode("direct");
+  }
+
   function extractInviteCode(value: string) {
     const match = value.trim().match(/join\/([^/?#]+)/i);
     return match ? match[1] : value.trim();
@@ -635,6 +689,7 @@ export default function App() {
         <TitleBar
           platform={window.pairspace?.platform ?? "win32"}
           title={blogOpen ? "F1 Paddock Blog" : hub.workspace.name}
+          scale={prefs.uiScale}
           sidebar={{
             collapsed: prefs.compactSidebar,
             onToggle: () => setPref("compactSidebar", !prefs.compactSidebar),
@@ -1009,7 +1064,20 @@ export default function App() {
         ) : null}
 
         <div className="sidebar__footer">
-          <Menu>
+          <ElectricBorder
+            color="#3b5cf6"
+            glowColor="#a2bcff"
+            speed={0.7}
+            chaos={0.35}
+            spread={0.5}
+            thickness={1.1}
+            borderRadius={10}
+            offset={0}
+            active={!prefs.compactSidebar}
+            className="sidebar__sign-card"
+            style={{}}
+          >
+            <Menu>
             <MenuTrigger asChild>
               <button type="button" className="row" data-smoke="account-menu" aria-label="Account menu">
                 <Avatar name={user.name} src={user.avatarUrl} size="sm" />
@@ -1047,6 +1115,7 @@ export default function App() {
               </MenuItem>
             </MenuContent>
           </Menu>
+          </ElectricBorder>
         </div>
       </Sidebar>
 
@@ -1077,12 +1146,19 @@ export default function App() {
 
                 <div className="avatar-stack" aria-label="Project members">
                   {hub.workspace.members.map((member) => (
-                    <Avatar
+                    <button
                       key={member.id}
-                      name={member.name}
-                      src={member.avatarUrl}
-                      size="sm"
-                    />
+                      type="button"
+                      className="avatar-stack__member"
+                      aria-label={`Open ${member.name}'s profile`}
+                      onClick={() => setMemberCard(member)}
+                    >
+                      <Avatar
+                        name={member.name}
+                        src={member.avatarUrl}
+                        size="sm"
+                      />
+                    </button>
                   ))}
                 </div>
 
@@ -1133,6 +1209,7 @@ export default function App() {
                     mode={chatMode}
                     onModeChange={setChatMode}
                     direct={direct}
+                    onMemberClick={setMemberCard}
                   />
                 ) : null}
                 {tab === "mail" ? <MailPanel gmail={gmail} /> : null}
@@ -1148,6 +1225,7 @@ export default function App() {
                 prefs={prefs}
                 setPref={setPref}
                 workspace={hub.workspace}
+                initialPage={settingsPage}
                 onClose={() => setSettingsOpen(false)}
               />
             ) : null}
@@ -1352,6 +1430,27 @@ export default function App() {
           hub={hub}
           workspace={iconProject}
           onClose={() => setIconProject(null)}
+        />
+      ) : null}
+
+      {memberCard ? (
+        <MemberProfileCard
+          member={{
+            ...memberCard,
+            online: memberCard.online || direct.online.has(memberCard.id),
+          }}
+          isSelf={
+            auth.status === "signed-in" &&
+            (auth.user.id === memberCard.id ||
+              (auth.user.id === "00000000-0000-4000-8000-000000000000" &&
+                memberCard.id === "vihanga"))
+          }
+          onClose={() => setMemberCard(null)}
+          onMessage={() => void messageMember(memberCard)}
+          onEdit={() => {
+            setMemberCard(null);
+            openSettings("profile");
+          }}
         />
       ) : null}
 

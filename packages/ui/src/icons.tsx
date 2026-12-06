@@ -29,6 +29,7 @@ export type IconName =
   | "monitor"
   | "menu"
   | "sidebar"
+  | "sidebar-toggle"
   | "grid"
   | "folder"
   | "file"
@@ -172,6 +173,12 @@ const PATHS: Record<IconName, ReactNode> = {
     <>
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <path d="M9 4v16" />
+    </>
+  ),
+  "sidebar-toggle": (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16M15 9l-2.5 3 2.5 3" />
     </>
   ),
   grid: (

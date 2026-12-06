@@ -6332,3 +6332,127 @@ html[data-reduce-motion="true"] .kt-track {
 .sidebar-project.is-active .project-cover {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
+
+.sidebar__sign-card {
+  margin-top: 4px;
+  border-radius: 10px;
+}
+.sidebar__sign-card > *:not(canvas) {
+  position: relative;
+  z-index: 2;
+}
+.sidebar__sign-card .row {
+  height: 38px;
+}
+.titlebar__left {
+  padding-left: 6px;
+}
+
+/* In-app chat alert, bottom-right. */
+.chat-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px;
+  border: 1px solid var(--border-weak);
+  border-radius: 12px;
+  background: var(--surface-float);
+  color: var(--text);
+  text-align: left;
+  box-shadow: var(--elevation-floating);
+  cursor: pointer;
+}
+.chat-toast__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.chat-toast__name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.chat-toast__text {
+  overflow: hidden;
+  color: var(--text-weak);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-toast__icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.avatar-stack__member,
+.member-avatar-button {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+.avatar-stack__member:focus-visible,
+.member-avatar-button:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+/* Member connect card. */
+.member-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.member-card__identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 10px;
+}
+.member-card__identity .avatar {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4);
+}
+.member-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.member-card__about p {
+  margin: 6px 0 0;
+  color: var(--text-weak);
+  font-size: 13px;
+  line-height: 19px;
+}
+.member-card__facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-weaker);
+}
+.member-card__facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--text);
+}
+.ps-toast:has(.chat-toast) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}

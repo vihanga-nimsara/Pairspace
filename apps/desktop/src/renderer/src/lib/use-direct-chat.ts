@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import type { AuthState } from "@pairspace/shared";
 import { getSupabaseClient, isSupabaseConfigured } from "./supabase";
+import { showChatToast } from "../components/ChatToast";
 
 export type DirectProfile = {
   id: string;
@@ -325,6 +326,17 @@ export function useDirectChat(auth: AuthState): DirectChatState {
                 body: message.body.slice(0, 200),
                 kind: "dm",
                 threadId: thread.id,
+              });
+              showChatToast({
+                name: thread.other.name,
+                text: message.body,
+                avatarUrl: thread.other.avatarUrl,
+                onOpen: () =>
+                  window.dispatchEvent(
+                    new CustomEvent("pairspace:open-dm", {
+                      detail: { threadId: thread.id },
+                    }),
+                  ),
               });
             }
           },

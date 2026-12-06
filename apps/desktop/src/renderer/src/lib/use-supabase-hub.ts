@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { projectHue } from "./project-avatar";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import {
   FILES,
@@ -63,18 +64,21 @@ function relativeTime(iso: string) {
 }
 
 function toMember(row: any): any {
+  const name = row.profiles?.display_name ?? "Member";
   return {
     id: row.user_id,
-    name: row.profiles?.display_name ?? "Member",
-    initials: (row.profiles?.display_name ?? "M")
+    name,
+    initials: name
       .split(/\s+/)
       .slice(0, 2)
       .map((p: string) => p[0]?.toUpperCase() ?? "")
       .join(""),
-    hue: "#3b5cf6",
+    hue: projectHue(name),
     role: row.role === "owner" ? "Lead" : row.role === "admin" ? "Admin" : "Member",
     online: false,
     avatarUrl: row.profiles?.avatar_url ?? null,
+    handle: row.profiles?.handle ?? null,
+    bio: row.profiles?.bio ?? null,
   };
 }
 
@@ -129,7 +133,7 @@ export function useSupabaseHub(auth: AuthState): Hub {
       if (!client || cancelled) return;
       const { data, error } = await client
         .from("workspaces")
-        .select("*, workspace_members(user_id, role, profiles(display_name, avatar_url)), github_repos(owner, name, branch, html_url, last_synced_at)")
+        .select("*, workspace_members(user_id, role, profiles(display_name, avatar_url, handle, bio)), github_repos(owner, name, branch, html_url, last_synced_at)")
         .eq("archived", false)
         .order("created_at", { ascending: true });
       if (cancelled) return;
@@ -149,7 +153,7 @@ export function useSupabaseHub(auth: AuthState): Hub {
         if (newId) {
           const { data: again } = await client
             .from("workspaces")
-            .select("*, workspace_members(user_id, role, profiles(display_name, avatar_url)), github_repos(owner, name, branch, html_url, last_synced_at)")
+            .select("*, workspace_members(user_id, role, profiles(display_name, avatar_url, handle, bio)), github_repos(owner, name, branch, html_url, last_synced_at)")
             .eq("archived", false)
             .order("created_at", { ascending: true });
           if (again && !cancelled) {
@@ -592,7 +596,7 @@ export function useSupabaseHub(auth: AuthState): Hub {
     if (error) return { ok: false, error: error.message };
     const { data: again, error: loadError } = await client
       .from("workspaces")
-      .select("*, workspace_members(user_id, role, profiles(display_name, avatar_url)), github_repos(owner, name, branch, html_url, last_synced_at)")
+      .select("*, workspace_members(user_id, role, profiles(display_name, avatar_url, handle, bio)), github_repos(owner, name, branch, html_url, last_synced_at)")
       .eq("archived", false)
       .order("created_at", { ascending: true });
     if (loadError) return { ok: false, error: loadError.message };
@@ -665,7 +669,7 @@ export function useSupabaseHub(auth: AuthState): Hub {
     if (!client) return null;
     const { data: newId } = await client.rpc("create_workspace", { p_name: input.name, p_subject: input.subject, p_deadline: input.deadline });
     if (newId) {
-      const { data } = await client.from("workspaces").select("*, workspace_members(user_id, role, profiles(display_name, avatar_url)), github_repos(owner, name, branch, html_url, last_synced_at)").eq("id", newId).single();
+      const { data } = await client.from("workspaces").select("*, workspace_members(user_id, role, profiles(display_name, avatar_url, handle, bio)), github_repos(owner, name, branch, html_url, last_synced_at)").eq("id", newId).single();
       if (data) {
         const mapped = mapWorkspace(data);
         setWorkspaces((cur) => [...cur, mapped]);

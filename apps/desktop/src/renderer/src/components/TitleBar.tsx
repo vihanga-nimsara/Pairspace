@@ -8,7 +8,6 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@pairspace/ui";
-import wordmark from "../assets/wordmark.png";
 
 export type TitleBarActions = {
   onHome: () => void;
@@ -25,11 +24,13 @@ export function TitleBar({
   title,
   sidebar,
   actions,
+  scale = 1,
 }: {
   platform: string;
   title: string;
   sidebar?: { collapsed: boolean; onToggle: () => void };
   actions?: TitleBarActions;
+  scale?: number;
 }) {
   const [maximized, setMaximized] = useState(false);
   const isMac = platform === "darwin";
@@ -52,7 +53,7 @@ export function TitleBar({
   }, []);
 
   return (
-    <header className={cn("titlebar", isMac && "titlebar--mac")}>
+    <header className={cn("titlebar", isMac && "titlebar--mac")} title={title}>
       <div className="titlebar__left">
         {sidebar && actions ? (
           <>
@@ -98,21 +99,20 @@ export function TitleBar({
               data-smoke="titlebar-toggle"
               onClick={sidebar.onToggle}
             >
-              <Icon name="sidebar" size={16} />
+              <Icon name="sidebar-toggle" size={16} />
             </button>
           </>
         ) : null}
-
-        <span className="titlebar__brand" title={title}>
-          <img className="titlebar__wordmark" src={wordmark} alt="PairSpace" />
-        </span>
       </div>
 
       <div className="titlebar__drag" aria-hidden="true" />
 
       <div className="titlebar__right">
         {!isMac ? (
-          <div className="window-controls">
+          <div
+            className="window-controls"
+            style={{ transform: `scale(${1 / Math.max(0.5, scale)})`, transformOrigin: "right center" }}
+          >
             <button
               type="button"
               className="window-controls__button"
