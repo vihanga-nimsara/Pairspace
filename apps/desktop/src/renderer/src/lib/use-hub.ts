@@ -330,6 +330,14 @@ export function useHub() {
     return true;
   }, []);
 
+  const removeWorkspace = useCallback(async (id: string) => {
+    const remaining = workspaces.filter((item) => item.id !== id);
+    if (!remaining.length) return { ok: false, error: "Keep at least one project." };
+    setWorkspaces(remaining);
+    if (activeId === id) setActiveId(remaining[0].id);
+    return { ok: true };
+  }, [activeId, workspaces]);
+
   const openWorkspace = useCallback((id: string) => {
     setActiveId(id);
     setUnread(0);
@@ -372,6 +380,7 @@ export function useHub() {
     disconnectGithub,
     createWorkspace,
     setWorkspaceIcon,
+    removeWorkspace,
     setUnread,
   };
 }

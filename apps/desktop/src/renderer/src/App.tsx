@@ -322,6 +322,8 @@ export default function App() {
   const [newWorkspaceOpen, setNewWorkspaceOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [iconProject, setIconProject] = useState<Workspace | null>(null);
+  const [removeProject, setRemoveProject] = useState<Workspace | null>(null);
+  const [removingProject, setRemovingProject] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinCode, setJoinCode] = useState("");
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -907,6 +909,9 @@ export default function App() {
                       >
                         <Icon name="file" size={14} /> Copy join code
                       </MenuItem>
+                      <MenuItem danger onSelect={() => setRemoveProject(workspace)}>
+                        <Icon name="trash" size={14} /> Remove project
+                      </MenuItem>
                     </MenuContent>
                   </Menu>
                 </div>
@@ -1422,6 +1427,31 @@ export default function App() {
         onConfirm={() => {
           setSignOutOpen(false);
           void window.pairspace.auth.signOut();
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(removeProject)}
+        busy={removingProject}
+        onOpenChange={(open) => {
+          if (!open && !removingProject) setRemoveProject(null);
+        }}
+        title={`Remove “${removeProject?.name ?? "this project"}”?`}
+        description="This deletes the board, files, chat, meetings and contribution history for everyone. This cannot be undone."
+        confirmLabel="Remove project"
+        tone="danger"
+        icon={<Icon name="trash" size={17} />}
+        onConfirm={async () => {
+          if (!removeProject || removingProject) return;
+          setRemovingProject(true);
+          const result = await hub.removeWorkspace(removeProject.id);
+          setRemovingProject(false);
+          if (!result.ok) {
+            toast.error(result.error);
+            setRemoveProject(null);
+            return;
+          }
+          toast.success("Project removed");
+          setRemoveProject(null);
         }}
       />
     </AppShell>

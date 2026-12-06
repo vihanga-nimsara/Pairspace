@@ -636,6 +636,25 @@ export function useSupabaseHub(auth: AuthState): Hub {
     return true;
   }, []);
 
+  const removeWorkspace = useCallback(async (id: string) => {
+    const remaining = workspaces.filter((item) => item.id !== id);
+    if (!remaining.length) return { ok: false, error: "Keep at least one project." };
+    const client = await getSupabaseClient();
+    if (!client) return { ok: false, error: "Supabase is not configured." };
+    const { error } = await client.from("workspaces").delete().eq("id", id);
+    if (error) {
+      return {
+        ok: false,
+        error: /policy|permission|row-level/i.test(error.message)
+          ? "Only the project owner can remove this project."
+          : error.message,
+      };
+    }
+    setWorkspaces(remaining);
+    if (activeId === id) setActiveId(remaining[0]?.id ?? null);
+    return { ok: true };
+  }, [activeId, workspaces]);
+
   const createWorkspace = useCallback(async (input: {
     name: string;
     subject: string;
@@ -710,6 +729,7 @@ export function useSupabaseHub(auth: AuthState): Hub {
     disconnectGithub,
     createWorkspace,
     setWorkspaceIcon,
+    removeWorkspace,
     joinWorkspace,
     setUnread,
   };
