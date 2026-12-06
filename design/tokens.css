@@ -6313,3 +6313,22 @@ html[data-reduce-motion="true"] .kt-track {
 .project-icon-field__actions .t-caption {
   margin-left: auto;
 }
+
+/* Active tab treatment matches the Settings left nav: a rounded gray fill. */
+.row[aria-current="page"],
+.row[aria-selected="true"] {
+  background: var(--surface-strong);
+  color: var(--text);
+  box-shadow: none;
+}
+.row[aria-current="page"] svg,
+.row[aria-selected="true"] svg {
+  color: var(--text);
+}
+.sidebar-project.is-active {
+  background: var(--surface-strong);
+  box-shadow: none;
+}
+.sidebar-project.is-active .project-cover {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
