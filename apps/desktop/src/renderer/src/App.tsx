@@ -6,6 +6,7 @@ import {
   Avatar,
   Badge,
   Button,
+  ColorPicker,
   ConfirmDialog,
   Dialog,
   DialogClose,
@@ -58,6 +59,7 @@ import { MailPanel } from "./panels/MailPanel";
 import { OverviewPanel } from "./panels/OverviewPanel";
 import { BlogPanel } from "./panels/BlogPanel";
 import Strands from "./components/Strands";
+import logoSquare from "./assets/logo.png";
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   constructor(props: { children: ReactNode }) {
@@ -474,11 +476,67 @@ export default function App() {
         <AppShell>
       <Sidebar className={prefs.compactSidebar ? "sidebar--collapsed" : undefined}>
         <div className="sidebar__head">
-          <span className="sidebar__title">Projects</span>
-          <span className="sidebar__count">{hub.workspaces.length}</span>
+          <span className="sidebar__logo" aria-hidden="true">
+            <img src={logoSquare} alt="" />
+          </span>
+          <span className="sidebar__brand-text">
+            <span className="sidebar__title">PairSpace</span>
+            <span className="sidebar__subtitle">Group Project Hub</span>
+          </span>
+          <div className="sidebar__actions">
+            <SidebarTip compact={prefs.compactSidebar} label="New project">
+              <IconButton
+                label="New project"
+                size="sm"
+                data-smoke="new-workspace"
+                onClick={() => setNewWorkspaceOpen(true)}
+              >
+                <Icon name="plus" size={14} />
+              </IconButton>
+            </SidebarTip>
+            <SidebarTip compact={prefs.compactSidebar} label="Join project">
+              <IconButton
+                label="Join project"
+                size="sm"
+                data-smoke="join-project"
+                onClick={() => {
+                  setJoinOpen(true);
+                  setJoinError(null);
+                }}
+              >
+                <Icon name="link" size={14} />
+              </IconButton>
+            </SidebarTip>
+            <SidebarTip compact={prefs.compactSidebar} label="Notifications">
+              <IconButton
+                label="Notifications"
+                size="sm"
+                data-smoke="notifications"
+                onClick={() => setNotificationsOpen(true)}
+              >
+                <Icon name="bell" size={14} />
+                {notifications.length ? <span className="icon-btn__dot" /> : null}
+              </IconButton>
+            </SidebarTip>
+          </div>
         </div>
 
         <div className="sidebar__nav">
+          <SidebarTip compact={prefs.compactSidebar} label="Search projects">
+            <button
+              type="button"
+              className="row row--search"
+              data-smoke="search-projects"
+              onClick={() => {
+                if (prefs.compactSidebar) setPref("compactSidebar", false);
+                setSearchOpen((value) => !value);
+              }}
+            >
+              <span className="row__icon"><Icon name="search" size={14} /></span>
+              <span className="row__text"><span className="row__title">Search</span></span>
+              <span className="row__kbd">Ctrl F</span>
+            </button>
+          </SidebarTip>
           <SidebarTip compact={prefs.compactSidebar} label="Home">
             <button
               type="button"
@@ -494,59 +552,6 @@ export default function App() {
             >
               <span className="row__icon"><Icon name="home" size={14} /></span>
               <span className="row__text"><span className="row__title">Home</span></span>
-            </button>
-          </SidebarTip>
-          <SidebarTip compact={prefs.compactSidebar} label="New project">
-            <button
-              type="button"
-              className="row"
-              data-smoke="new-workspace"
-              onClick={() => setNewWorkspaceOpen(true)}
-            >
-              <span className="row__icon"><Icon name="plus" size={14} /></span>
-              <span className="row__text"><span className="row__title">New project</span></span>
-              <span className="row__kbd">Ctrl N</span>
-            </button>
-          </SidebarTip>
-          <SidebarTip compact={prefs.compactSidebar} label="Join project">
-            <button
-              type="button"
-              className="row"
-              data-smoke="join-project"
-              onClick={() => {
-                setJoinOpen(true);
-                setJoinError(null);
-              }}
-            >
-              <span className="row__icon"><Icon name="link" size={14} /></span>
-              <span className="row__text"><span className="row__title">Join project</span></span>
-            </button>
-          </SidebarTip>
-          <SidebarTip compact={prefs.compactSidebar} label="Search projects">
-            <button
-              type="button"
-              className="row"
-              data-smoke="search-projects"
-              onClick={() => {
-                if (prefs.compactSidebar) setPref("compactSidebar", false);
-                setSearchOpen((value) => !value);
-              }}
-            >
-              <span className="row__icon"><Icon name="search" size={14} /></span>
-              <span className="row__text"><span className="row__title">Search</span></span>
-              <span className="row__kbd">Ctrl F</span>
-            </button>
-          </SidebarTip>
-          <SidebarTip compact={prefs.compactSidebar} label="Notifications">
-            <button
-              type="button"
-              className="row"
-              data-smoke="notifications"
-              onClick={() => setNotificationsOpen(true)}
-            >
-              <span className="row__icon"><Icon name="bell" size={14} /></span>
-              <span className="row__text"><span className="row__title">Notifications</span></span>
-              {notifications.length ? <span className="sidebar__badge">{notifications.length}</span> : null}
             </button>
           </SidebarTip>
         </div>
@@ -601,28 +606,10 @@ export default function App() {
         </div>
 
         <div className="sidebar__list">
-          <SidebarTip compact={prefs.compactSidebar} label="F1 Paddock Blog · f1paddocksl.com">
-            <button
-              type="button"
-              className="row row--tall"
-              aria-current={blogOpen ? "page" : undefined}
-              title="F1 Paddock Blog · f1paddocksl.com"
-              data-label="F1 Paddock Blog"
-              data-smoke="paddock-blog"
-              onClick={() => {
-                setBlogOpen(true);
-                setOverview(false);
-                setSettingsOpen(false);
-              }}
-            >
-              <span className="row__avatar row__avatar--f1">F1</span>
-              <span className="row__text">
-                <span className="row__title t-truncate">F1 Paddock Blog</span>
-                <span className="row__sub t-truncate">f1paddocksl.com</span>
-              </span>
-              <span className="row__trailing">Blog</span>
-            </button>
-          </SidebarTip>
+          <div className="sidebar__section-head">
+            <span>Projects</span>
+            <span className="sidebar__section-count">{visibleWorkspaces.length}</span>
+          </div>
 
           {visibleWorkspaces.map((workspace) => {
             const active = workspace.id === hub.workspace.id;
@@ -646,11 +633,7 @@ export default function App() {
                 >
                   <span
                     className="row__avatar"
-                    style={
-                      active
-                        ? { background: "var(--accent-solid)", color: "#ffffff" }
-                        : { background: projectHue(workspace.name), color: "#ffffff" }
-                    }
+                    style={{ background: projectHue(workspace.name), color: "#ffffff" }}
                   >
                     {workspaceInitials(workspace.name)}
                   </span>
@@ -666,6 +649,30 @@ export default function App() {
           {!visibleWorkspaces.length ? (
             <div className="sidebar__empty">No matching projects</div>
           ) : null}
+
+          <hr className="sidebar__rule" aria-hidden="true" />
+          <SidebarTip compact={prefs.compactSidebar} label="F1 Paddock Blog · f1paddocksl.com">
+            <button
+              type="button"
+              className="row row--tall"
+              aria-current={blogOpen ? "page" : undefined}
+              title="F1 Paddock Blog · f1paddocksl.com"
+              data-label="F1 Paddock Blog"
+              data-smoke="paddock-blog"
+              onClick={() => {
+                setBlogOpen(true);
+                setOverview(false);
+                setSettingsOpen(false);
+              }}
+            >
+              <span className="row__avatar row__avatar--f1">F1</span>
+              <span className="row__text">
+                <span className="row__title t-truncate">F1 Paddock Blog</span>
+                <span className="row__sub t-truncate">f1paddocksl.com</span>
+              </span>
+              <span className="row__trailing">Studio</span>
+            </button>
+          </SidebarTip>
         </div>
 
         {repos.length && !prefs.compactSidebar ? (
@@ -1203,19 +1210,12 @@ function NewWorkspaceDialog({
             <span className="project-avatar-text">
               <span className="field__label">Project avatar</span>
               <span className="t-caption">Pick a colour for the sidebar card.</span>
-              <span className="project-swatches" role="group" aria-label="Project avatar colour">
-                {projectHues().map((color) => (
-                  <button
-                    key={color}
-                    type="button"
-                    className="project-swatch"
-                    aria-label={`Use ${color}`}
-                    aria-pressed={hue === color}
-                    style={{ background: color }}
-                    onClick={() => setHue(color)}
-                  />
-                ))}
-              </span>
+              <ColorPicker
+                value={hue}
+                onChange={setHue}
+                colors={projectHues()}
+                label="Project avatar colour"
+              />
             </span>
           </div>
           <label className="field">

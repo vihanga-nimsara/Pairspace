@@ -5,6 +5,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  FileDrop,
   Icon,
   IconButton,
   Input,
@@ -302,8 +303,7 @@ export function FilesPanel({ hub }: { hub: Hub }) {
   const visible = folder === "All" ? hub.files : hub.files.filter((file) => file.folder === folder);
   const viewer = hub.files.find((file) => file.id === viewerId) ?? null;
 
-  function handleUpload(event: ChangeEvent<HTMLInputElement>) {
-    const picked = Array.from(event.target.files ?? []);
+  function uploadFiles(picked: File[]) {
     if (!picked.length) return;
     hub.addFiles(
       picked.map((item) => ({
@@ -328,6 +328,10 @@ export function FilesPanel({ hub }: { hub: Hub }) {
         upload: item,
       })),
     );
+  }
+
+  function handleUpload(event: ChangeEvent<HTMLInputElement>) {
+    uploadFiles(Array.from(event.target.files ?? []));
     event.target.value = "";
   }
 
@@ -387,6 +391,12 @@ export function FilesPanel({ hub }: { hub: Hub }) {
               );
             })}
           </div>
+
+          <FileDrop
+            onFiles={uploadFiles}
+            label="Drop files to upload"
+            hint={`Saves into ${folder === "All" ? "Uploads" : folder}`}
+          />
 
           <div className="file-list">
             {visible.map((file) => {

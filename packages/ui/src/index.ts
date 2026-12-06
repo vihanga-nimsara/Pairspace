@@ -28,6 +28,19 @@ export {
 export { IconTile, type IconTileProps } from "./components/IconTile";
 export { OTPInput, type OTPInputProps } from "./components/OTPInput";
 export { TimePicker, type TimePickerProps } from "./components/TimePicker";
+export { ColorPicker, type ColorPickerProps } from "./components/ColorPicker";
+export { FileDrop, type FileDropProps } from "./components/FileDrop";
+export {
+  Timeline,
+  TimelineContent,
+  TimelineDate,
+  TimelineHeader,
+  TimelineIndicator,
+  TimelineItem,
+  TimelineSeparator,
+  TimelineTitle,
+  type TimelineProps,
+} from "./components/Timeline";
 export { Avatar, Presence, type AvatarProps, type PresenceState } from "./components/Avatar";
 export { Input, SearchField, type InputProps, type SearchFieldProps } from "./components/Input";
 export { Select, type SelectProps, type SelectOption } from "./components/Select";

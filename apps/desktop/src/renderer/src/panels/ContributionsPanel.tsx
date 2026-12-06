@@ -9,6 +9,14 @@ import {
   DialogContent,
   Icon,
   Input,
+  Timeline,
+  TimelineContent,
+  TimelineDate,
+  TimelineHeader,
+  TimelineIndicator,
+  TimelineItem,
+  TimelineSeparator,
+  TimelineTitle,
 } from "@pairspace/ui";
 import type { AuthState, GithubActivity } from "@pairspace/shared";
 import {
@@ -16,6 +24,7 @@ import {
   MEMBER_BY_ID,
   SIZE_WEIGHT,
   formatLongDate,
+  resolveMember,
   timeAgo,
   type Contribution,
 } from "../lib/hub";
@@ -427,6 +436,32 @@ export function ContributionsPanel({
     .map(([x, y]) => `${x},${y}`)
     .join(" L ")} L ${points[points.length - 1][0]},${height - pad} Z`;
 
+  const recent = [
+    ...hub.tasks
+      .filter((task) => task.column === "done")
+      .slice(-3)
+      .reverse()
+      .map((task) => ({
+        title: task.title,
+        date: "Done",
+        text: `${task.assignee} closed this task · size ${task.size} · ${task.priority} priority.`,
+      })),
+    ...hub.files.slice(0, 2).map((file) => ({
+      title: file.name,
+      date: file.updated,
+      text: `${file.folder} · ${file.versions.length} version${file.versions.length === 1 ? "" : "s"} · ${file.comments} comment${file.comments === 1 ? "" : "s"}.`,
+    })),
+    ...hub.messages
+      .filter((message) => !message.system)
+      .slice(-2)
+      .reverse()
+      .map((message) => ({
+        title: resolveMember(hub.workspace.members, message.authorId)?.name ?? "Teammate",
+        date: timeAgo(message.at) === "Never" ? "Today" : timeAgo(message.at),
+        text: message.text.length > 130 ? `${message.text.slice(0, 130)}…` : message.text,
+      })),
+  ].slice(0, 6);
+
   return (
     <div className="pane">
       <div className="toolbar toolbar--bordered">
@@ -463,6 +498,28 @@ export function ContributionsPanel({
               <div className="stat__value">{hub.meetings.length}</div>
               <div className="stat__label">Meetings held</div>
             </div>
+          </div>
+
+          <div className="chart-card">
+            <div className="chart-card__head">
+              <div>
+                <div className="t-h4">Recent activity</div>
+                <div className="t-caption">The last moves from the board, files and project feed</div>
+              </div>
+            </div>
+            <Timeline className="contrib-timeline">
+              {recent.map((event, index) => (
+                <TimelineItem key={`${event.title}-${index}`} step={index + 1}>
+                  <TimelineIndicator />
+                  <TimelineSeparator />
+                  <TimelineHeader>
+                    <TimelineDate>{event.date}</TimelineDate>
+                    <TimelineTitle>{event.title}</TimelineTitle>
+                  </TimelineHeader>
+                  <TimelineContent>{event.text}</TimelineContent>
+                </TimelineItem>
+              ))}
+            </Timeline>
           </div>
 
           <GithubActivityCard

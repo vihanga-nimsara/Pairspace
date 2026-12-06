@@ -19,6 +19,9 @@ interaction contract, then styling with PairSpace tokens.
 | `icon-tile` | `packages/ui/src/components/IconTile.tsx` | `outline`, `elevated`, `soft`, `solid`, `frame`; Gmail and GitHub empty states |
 | `input-otp` / OTP | `packages/ui/src/components/OTPInput.tsx` | Six-slot email code, paste, auto-advance, backspace, arrows |
 | `time-picker` | `packages/ui/src/components/TimePicker.tsx` | `HH:mm` trigger, hour/minute columns, Now/Clear/OK; used in the meeting calendar |
+| `color-picker` | `packages/ui/src/components/ColorPicker.tsx` | Trigger swatch, palette and hex field; New project avatar |
+| `file-upload` | `packages/ui/src/components/FileDrop.tsx` | Drag/drop or browse strip in Files; owns its file input |
+| `timeline` | `packages/ui/src/components/Timeline.tsx` | Recent activity rail in the contribution tracker |
 | `alert-dialog` | `packages/ui/src/components/AlertDialog.tsx` | `ConfirmDialog`; blog delete/discard, sign-out |
 | `sonner` | `apps/desktop/src/renderer/src/components/Toaster.tsx` | Invite/code copy, blog save/publish, GitHub import, profile save, Gmail secret |
 | shadcn primitives | `packages/ui` | Button, Input, Select, Switch, Tooltip, Dialog, Badge, Skeleton, Meter/Progress already matched the ReUI tokens |
